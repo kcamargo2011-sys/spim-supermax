@@ -65,7 +65,7 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 <div class="grid" id="kpis"></div>
 <div class="section"><h2>Alertas de reposição e comprometimento da carteira de vendas</h2><span class="muted">Saldo disponível (Físico − Empenhado em pedidos planejados) ≤ ponto de pedido</span></div>
 <div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Saldo físico</th><th>Empenhado (Vendas/OP)</th><th>Saldo disponível</th><th>Ponto de pedido</th><th>Lead time</th><th>Situação</th><th>Compra sugerida*</th></tr></thead><tbody id="alerts"></tbody></table></div>
-<p class="muted">*Sugestão indicativa para cobertura de 15 dias + estoque de segurança + eventual déficit de pedidos planejados.</p>
+<p class="muted">*Sugestão calculada para recompor o Ponto de Pedido (Consumo no Lead Time + Estoque de Segurança equivalente a 5 dias de produção) descontando o saldo disponível; validar pedidos de compra já em aberto.</p>
 </section>
 
 <!-- 1. RECEBIMENTO & INSPEÇÃO -->
@@ -192,12 +192,12 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 
 <!-- MATÉRIAS-PRIMAS -->
 <section id="materiais" class="panel">
-<div class="section"><h2>Cadastro e parâmetros de matérias-primas</h2><button class="btn primary" onclick="showForm('materialForm')">+ Novo material</button></div>
+<div class="section"><h2>Cadastro e parâmetros de matérias-primas (Segurança = 5 dias de produção)</h2><button class="btn primary" onclick="showForm('materialForm')">+ Novo material</button></div>
 <div class="box" id="materialForm" style="display:none;margin-bottom:12px"><div class="formgrid">
 <div class="field"><label>Código</label><input id="mCode" placeholder="MP007"></div><div class="field"><label>Matéria-prima</label><input id="mName"></div><div class="field"><label>Unidade</label><input id="mUnit" placeholder="t, kg, un"></div><div class="field"><label>Fornecedor principal</label><input id="mSupplier"></div>
-<div class="field"><label>Consumo médio diário</label><input id="mUse" type="number" min="0" step="0.01"></div><div class="field"><label>Lead time (dias úteis)</label><input id="mLead" type="number" min="0"></div><div class="field"><label>Estoque de segurança</label><input id="mSafety" type="number" min="0" step="0.01"></div><div class="field"><label>Saldo inicial</label><input id="mInitial" type="number" min="0" step="0.01"></div>
+<div class="field"><label>Consumo médio diário</label><input id="mUse" type="number" min="0" step="0.01" oninput="updateSafetyPreview()"></div><div class="field"><label>Lead time (dias úteis)</label><input id="mLead" type="number" min="0"></div><div class="field"><label>Estoque de segurança (5 dias auto)</label><input id="mSafety" readonly style="background:#f1f5f9;font-weight:700" placeholder="Consumo × 5"></div><div class="field"><label>Saldo inicial</label><input id="mInitial" type="number" min="0" step="0.01"></div>
 </div><div class="actions"><button class="btn green" onclick="saveMaterial()">Salvar material</button><button class="btn" onclick="hideForm('materialForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança</th><th>Físico</th><th>Empenhado</th><th>Disponível</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança (5d)</th><th>Físico</th><th>Empenhado</th><th>Disponível</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
 </section>
 
 <!-- HISTÓRICO / AUDITORIA -->
@@ -230,12 +230,12 @@ document.querySelectorAll("nav button").forEach(function(b){
 
 const seed={
 materials:[
-{code:"MP001",name:"Cimento CP II",unit:"t",supplier:"Cimentos Minas",use:5,lead:8,safety:10,initial:65},
-{code:"MP002",name:"Areia industrial seca",unit:"t",supplier:"Areias Centro-Oeste",use:7,lead:5,safety:12,initial:90},
-{code:"MP003",name:"Calcário moído",unit:"t",supplier:"Minerais Gerais",use:2.5,lead:7,safety:5,initial:35},
-{code:"MP004",name:"Aditivo plastificante",unit:"kg",supplier:"Química Técnica",use:120,lead:12,safety:300,initial:1600},
-{code:"MP005",name:"Hidrofugante",unit:"kg",supplier:"Química Técnica",use:45,lead:10,safety:150,initial:900},
-{code:"MP006",name:"Embalagem saco 20 kg",unit:"un",supplier:"Embalagens Forte",use:1800,lead:6,safety:2500,initial:16000}],
+{code:"MP001",name:"Cimento CP II",unit:"t",supplier:"Cimentos Minas",use:5,lead:8,safety:25,initial:65},
+{code:"MP002",name:"Areia industrial seca",unit:"t",supplier:"Areias Centro-Oeste",use:7,lead:5,safety:35,initial:90},
+{code:"MP003",name:"Calcário moído",unit:"t",supplier:"Minerais Gerais",use:2.5,lead:7,safety:12.5,initial:35},
+{code:"MP004",name:"Aditivo plastificante",unit:"kg",supplier:"Química Técnica",use:120,lead:12,safety:600,initial:1600},
+{code:"MP005",name:"Hidrofugante",unit:"kg",supplier:"Química Técnica",use:45,lead:10,safety:225,initial:900},
+{code:"MP006",name:"Embalagem saco 20 kg",unit:"un",supplier:"Embalagens Forte",use:1800,lead:6,safety:9000,initial:16000}],
 lots:[
 {code:"MP001",lot:"MP001-2026-001",qty:67,exp:"2027-03-15",status:"Liberado"},
 {code:"MP002",lot:"MP002-2026-001",qty:105,exp:"2027-12-31",status:"Liberado"},
@@ -259,7 +259,7 @@ receiving:[{date:"2026-12-01",doc:"NF-1001",code:"MP001",supplier:"Cimentos Mina
 
 let data;
 try{
-  const saved = localStorage.getItem("spim_supermax_data_v11") || localStorage.getItem("spim_supermax_data_v6");
+  const saved = localStorage.getItem("spim_supermax_data_v12") || localStorage.getItem("spim_supermax_data_v11") || localStorage.getItem("spim_supermax_data_v6");
   data = saved ? JSON.parse(saved) : seed;
   if(!data.lots) data.lots = seed.lots;
 }catch(e){ data = seed; }
@@ -268,7 +268,12 @@ const bom={"Argamassa AC-I":{"MP001":.25,"MP002":.70,"MP003":.04,"MP004":.8,"MP0
 const $=id=>document.getElementById(id), fmt=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
 const today=()=>new Date().toISOString().split("T")[0];
 
-function persist(){localStorage.setItem("spim_supermax_data_v11",JSON.stringify(data));render()}
+function persist(){localStorage.setItem("spim_supermax_data_v12",JSON.stringify(data));render()}
+
+/* ESTOQUE DE SEGURANÇA = 5 DIAS DE PRODUÇÃO (Consumo médio diário × 5) */
+function safetyStock(m){
+  return Number((Number(m.use||0) * 5).toFixed(4));
+}
 
 function balance(m){
   return Number(m.initial||0)
@@ -277,7 +282,6 @@ function balance(m){
     -data.moves.filter(x=>x.code===m.code&&x.type==="Perda").reduce((a,x)=>a+Number(x.qty),0);
 }
 
-/* EMPENHO LÍQUIDO: DESCONTA O QUE JÁ FOI BAIXADO INDIVIDUALMENTE PARA AQUELA OP */
 function committed(m){
   return data.production
     .filter(p=>(p.status==="Planejada"||p.status==="Em produção") && !p.deducted)
@@ -292,8 +296,11 @@ function committed(m){
     },0);
 }
 function available(m){return Number((balance(m) - committed(m)).toFixed(4))}
-function reorder(m){return Number(m.use)*Number(m.lead)+Number(m.safety)}
-function suggested(m){const av=available(m), pp=reorder(m); return av<=pp ? Math.max(0, Number(m.use)*15 + Number(m.safety) - av) : 0;}
+function reorder(m){return Number((Number(m.use)*Number(m.lead) + safetyStock(m)).toFixed(4))}
+function suggested(m){
+  const av=available(m), pp=reorder(m);
+  return av<=pp ? Number(Math.max(0, pp - av).toFixed(4)) : 0;
+}
 
 function matObj(code){return data.materials.find(m=>m.code===code)}
 function matName(code){return matObj(code)?.name||code}
@@ -302,7 +309,11 @@ function showForm(id){$(id).style.display="block"}
 function hideForm(id){$(id).style.display="none"}
 function fillSelect(id){if($(id)) $(id).innerHTML=data.materials.map(m=>`<option value="${m.code}">${m.code} · ${m.name}</option>`).join("")}
 
-/* --- GERADOR AUTOMÁTICO DE SEQUÊNCIA DE LOTE INTERNO --- */
+function updateSafetyPreview(){
+  const u = +($("mUse")?.value || 0);
+  if($("mSafety")) $("mSafety").value = u > 0 ? fmt(u * 5) : "";
+}
+
 function generateNextLotCode(){
   const code = $("rMaterial")?.value;
   if(!code) return;
@@ -349,7 +360,6 @@ function scanFromFile(input){
 
 function stopScanner(){if(html5QrCode){html5QrCode.stop().then(()=>{html5QrCode.clear();$("stopScanBtn").style.display="none"}).catch(()=>{});}}
 
-/* --- LEITURA QR CODE + VALIDAÇÃO DA RECEITA (BOM) DO PEDIDO ESCOLHIDO --- */
 function processQRCode(payload){
   if(!payload) return;
   const parts=payload.trim().split("|");
@@ -475,7 +485,6 @@ function toggleLotStatus(code,lotCode){
   if(activeLot && activeLot.code===code && activeLot.lot===lotCode) processQRCode(`${code}|${lotCode}`);
 }
 
-/* --- BAIXA FÍSICA PVPS AO ENTRAR EM PRODUÇÃO --- */
 function deductBomForOrder(p){
   const recipe=bom[p.product]||{};
   let missing=[];
@@ -615,8 +624,8 @@ function render(){
   }).join("");
 
   $("materialsTable").innerHTML=data.materials.map(m=>{
-    let b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
-    return `<tr><td>${m.code}</td><td>${m.name}</td><td>${m.unit}</td><td>${m.supplier}</td><td>${fmt(m.use)}</td><td>${m.lead}</td><td>${fmt(m.safety)}</td><td>${fmt(b)}</td><td>${fmt(c)}</td><td><b>${fmt(av)}</b></td><td>${fmt(p)}</td><td>${badge(crit?"REPOR":"OK",crit?"bad":"ok")}</td><td><button class="btn danger" onclick="deleteMaterial('${m.code}')">Excluir</button></td></tr>`;
+    let b=balance(m), c=committed(m), av=available(m), s=safetyStock(m), p=reorder(m), crit=av<=p;
+    return `<tr><td>${m.code}</td><td>${m.name}</td><td>${m.unit}</td><td>${m.supplier}</td><td>${fmt(m.use)}</td><td>${m.lead}</td><td>${fmt(s)}</td><td>${fmt(b)}</td><td>${fmt(c)}</td><td><b>${fmt(av)}</b></td><td>${fmt(p)}</td><td>${badge(crit?"REPOR":"OK",crit?"bad":"ok")}</td><td><button class="btn danger" onclick="deleteMaterial('${m.code}')">Excluir</button></td></tr>`;
   }).join("");
 
   $("movesTable").innerHTML=data.moves.slice().reverse().map(x=>`<tr><td>${x.date}</td><td>${matName(x.code)}</td><td>${x.type}</td><td>${fmt(x.qty)}</td><td>${x.doc||""}</td><td><b>${x.lot||""}</b></td><td>${x.owner||""}</td><td>${x.note||""}</td></tr>`).join("");
@@ -656,7 +665,12 @@ function render(){
   renderQrLabels();
 }
 
-function saveMaterial(){let m={code:$("mCode").value.trim(),name:$("mName").value.trim(),unit:$("mUnit").value.trim(),supplier:$("mSupplier").value.trim(),use:+$("mUse").value,lead:+$("mLead").value,safety:+$("mSafety").value,initial:+$("mInitial").value};if(!m.code||!m.name||data.materials.some(x=>x.code===m.code)){alert("Informe código e nome únicos.");return}data.materials.push(m);persist();hideForm("materialForm")}
+function saveMaterial(){
+  const use = +$("mUse").value;
+  let m={code:$("mCode").value.trim(),name:$("mName").value.trim(),unit:$("mUnit").value.trim(),supplier:$("mSupplier").value.trim(),use:use,lead:+$("mLead").value,safety:Number((use*5).toFixed(4)),initial:+$("mInitial").value};
+  if(!m.code||!m.name||data.materials.some(x=>x.code===m.code)){alert("Informe código e nome únicos.");return}
+  data.materials.push(m);persist();hideForm("materialForm");
+}
 
 function saveProduction(){
   const date=$("pDate").value, order=$("pOrder").value.trim(), product=$("pProduct").value, qty=+$("pQty").value;
