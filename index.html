@@ -14,13 +14,14 @@ header h1{margin:0;font-size:24px}header p{margin:7px 0 0;color:#dbeafe;font-siz
 nav{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px}nav button,.btn{border:0;border-radius:8px;padding:10px 13px;background:#e2eaf3;color:var(--navy);font-weight:650;cursor:pointer;font-size:13px}nav button.active,.btn.primary{background:var(--blue);color:white}.btn.green{background:var(--green);color:white}.btn.teal{background:var(--teal);color:white}.btn.danger{background:#fee4e2;color:var(--red)}
 .panel{display:none}.panel.active{display:block}.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.card,.box{background:white;border:1px solid var(--line);border-radius:12px;padding:15px;box-shadow:0 1px 2px #12213a0b}.card small{color:var(--muted);font-weight:600}.value{font-size:26px;font-weight:750;color:var(--navy);margin-top:7px}.section{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:18px 0 10px;flex-wrap:wrap}.section h2{font-size:17px;margin:0;color:var(--navy)}.muted{color:var(--muted);font-size:12px}
 table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{background:#eaf0f7;color:var(--navy);text-align:left;padding:10px;white-space:nowrap}td{padding:9px 10px;border-top:1px solid #edf1f5}tr:hover td{background:#fafcff}.tablewrap{overflow:auto;border:1px solid var(--line);border-radius:10px;background:white}
-.badge{display:inline-block;border-radius:30px;padding:4px 8px;font-size:11px;font-weight:700}.ok{background:#e5f3e7;color:#246b35}.warn{background:#fff1d6;color:#925700}.bad{background:#fde7e5;color:#a1261c}
+.badge{display:inline-block;border-radius:30px;padding:4px 8px;font-size:11px;font-weight:700}.ok{background:#e5f3e7;color:#246b35}.warn{background:#fff1d6;color:#925700}.bad{background:#fde7e5;color:#a1261c}.info{background:#e0f2fe;color:#0369a1}
 .formgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:#526173;font-weight:650;margin-bottom:5px}.field input,.field select{width:100%;padding:9px;border:1px solid #ccd6e2;border-radius:7px;background:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 
 .status-select{padding:5px 8px;border-radius:20px;font-size:12px;font-weight:700;border:1px solid #cbd5e1;cursor:pointer}
 .status-select.st-ok{background:#e5f3e7;color:#246b35;border-color:#b7dfc0}
 .status-select.st-warn{background:#fff1d6;color:#925700;border-color:#f3d299}
 .status-select.st-bad{background:#fde7e5;color:#a1261c;border-color:#f5b7b1}
+.status-select.st-info{background:#e0f2fe;color:#0369a1;border-color:#bae6fd}
 
 .qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}
 .label-card{background:white;border:2px dashed #94a3b8;border-radius:10px;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
@@ -43,9 +44,9 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 @media(max-width:560px){.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr 1fr}.shell{padding:10px}header{padding:18px}.value{font-size:21px}}
 </style></head>
 <body>
-<header><h1>SPIM | Planejamento Inteligente de Materiais</h1><p>Supermax / ForteTraço · Planejamento, reposição e rastreabilidade por QR Code</p></header>
+<header><h1>SPIM | Planejamento Inteligente de Materiais</h1><p>Supermax / ForteTraço · Planejamento, empenho de carteira, reposição e rastreabilidade por QR Code</p></header>
 <div class="shell">
-<div class="notice"><b>Ambiente demonstrativo:</b> os dados iniciais são fictícios e salvos no navegador deste dispositivo (localStorage).</div>
+<div class="notice"><b>Ambiente demonstrativo:</b> os dados iniciais são fictícios e salvos no navegador deste dispositivo (localStorage). Ordens <i>Planejadas</i> empenham saldo automaticamente; a baixa física ocorre ao iniciar a produção ou bipar o QR Code.</div>
 <nav id="nav">
 <button class="active" data-tab="dashboard">Painel</button>
 <button data-tab="qrcode" style="background:#d1fae5;color:#065f46">📷 QR Code & Lotes</button>
@@ -59,9 +60,9 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 
 <section id="dashboard" class="panel active">
 <div class="grid" id="kpis"></div>
-<div class="section"><h2>Alertas de reposição</h2><span class="muted">Saldo atual ≤ ponto de pedido</span></div>
-<div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Saldo</th><th>Ponto de pedido</th><th>Lead time</th><th>Situação</th><th>Compra sugerida*</th></tr></thead><tbody id="alerts"></tbody></table></div>
-<p class="muted">*Sugestão indicativa para cobertura de 15 dias + estoque de segurança; validar programação, pedidos em aberto, lote mínimo, armazenagem e orçamento.</p>
+<div class="section"><h2>Alertas de reposição e comprometimento de carteira</h2><span class="muted">Saldo disponível (Físico − Empenhado em OPs) ≤ ponto de pedido</span></div>
+<div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Saldo físico</th><th>Empenhado (OPs)</th><th>Saldo disponível</th><th>Ponto de pedido</th><th>Lead time</th><th>Situação</th><th>Compra sugerida*</th></tr></thead><tbody id="alerts"></tbody></table></div>
+<p class="muted">*Sugestão indicativa para cobertura de 15 dias + estoque de segurança + eventual déficit de OPs planejadas; validar pedidos em aberto, lote mínimo e armazenagem.</p>
 </section>
 
 <section id="qrcode" class="panel">
@@ -135,25 +136,45 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 <div class="field"><label>Código</label><input id="mCode" placeholder="MP007"></div><div class="field"><label>Matéria-prima</label><input id="mName"></div><div class="field"><label>Unidade</label><input id="mUnit" placeholder="t, kg, un"></div><div class="field"><label>Fornecedor principal</label><input id="mSupplier"></div>
 <div class="field"><label>Consumo médio diário</label><input id="mUse" type="number" min="0" step="0.01"></div><div class="field"><label>Lead time (dias úteis)</label><input id="mLead" type="number" min="0"></div><div class="field"><label>Estoque de segurança</label><input id="mSafety" type="number" min="0" step="0.01"></div><div class="field"><label>Saldo inicial</label><input id="mInitial" type="number" min="0" step="0.01"></div>
 </div><div class="actions"><button class="btn green" onclick="saveMaterial()">Salvar material</button><button class="btn" onclick="hideForm('materialForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança</th><th>Saldo atual</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
+<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança</th><th>Físico</th><th>Empenhado</th><th>Disponível</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
 </section>
 
 <section id="movimentos" class="panel">
-<div class="section"><h2>Entradas, consumo e perdas</h2><button class="btn primary" onclick="showForm('moveForm')">+ Registrar movimentação</button></div>
-<div class="box" id="moveForm" style="display:none"><div class="formgrid">
-<div class="field"><label>Data</label><input id="vDate" type="date"></div><div class="field"><label>Material</label><select id="vMaterial"></select></div><div class="field"><label>Tipo</label><select id="vType"><option>Entrada</option><option>Consumo</option><option>Perda</option></select></div><div class="field"><label>Quantidade</label><input id="vQty" type="number" min="0.01" step="0.01"></div>
-<div class="field"><label>Documento / OP</label><input id="vDoc"></div><div class="field"><label>Lote</label><input id="vLot"></div><div class="field"><label>Responsável</label><input id="vOwner"></div><div class="field"><label>Observação</label><input id="vNote"></div>
-</div><div class="actions"><button class="btn green" onclick="saveMove()">Registrar</button><button class="btn" onclick="hideForm('moveForm')">Cancelar</button></div></div>
+<div class="section"><h2>Entradas, consumo e perdas (Sincronizado com Lotes)</h2><button class="btn primary" onclick="showForm('moveForm')">+ Registrar movimentação</button></div>
+<div class="box" id="moveForm" style="display:none;margin-bottom:12px">
+<p class="muted" style="margin-top:0"><b>Trava de Rastreabilidade:</b> Entradas geram/atualizam automaticamente a etiqueta QR Code do lote. Saídas (Consumo/Perda) exigem lote liberado e saldo disponível.</p>
+<div class="formgrid">
+<div class="field"><label>Data *</label><input id="vDate" type="date"></div>
+<div class="field"><label>Material *</label><select id="vMaterial" onchange="updateMoveLotHint()"></select></div>
+<div class="field"><label>Tipo *</label><select id="vType"><option>Entrada</option><option>Consumo</option><option>Perda</option></select></div>
+<div class="field"><label>Quantidade *</label><input id="vQty" type="number" min="0.01" step="0.01"></div>
+<div class="field"><label>Lote * (Obrigatório)</label><input id="vLot" list="vLotSuggestions" placeholder="Ex: CIM-A12"><datalist id="vLotSuggestions"></datalist></div>
+<div class="field"><label>Documento / OP *</label><input id="vDoc" placeholder="Ex: OP-301 ou NF-1050"></div>
+<div class="field"><label>Responsável *</label><input id="vOwner" placeholder="Nome do operador"></div>
+<div class="field"><label>Observação</label><input id="vNote"></div>
+</div><div class="actions"><button class="btn green" onclick="saveMove()">Registrar e Sincronizar Lote</button><button class="btn" onclick="hideForm('moveForm')">Cancelar</button></div></div>
 <div class="tablewrap"><table><thead><tr><th>Data</th><th>Material</th><th>Tipo</th><th>Quantidade</th><th>Documento</th><th>Lote</th><th>Responsável</th><th>Observação</th></tr></thead><tbody id="movesTable"></tbody></table></div>
 </section>
 
 <section id="producao" class="panel">
-<div class="section"><h2>Programação de produção</h2><button class="btn primary" onclick="showForm('prodForm')">+ Nova ordem</button></div>
-<div class="box" id="prodForm" style="display:none"><div class="formgrid">
+<div class="section">
+  <h2>Programação de produção e empenho de insumos</h2>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <select id="prodStatusFilter" onchange="render()" style="padding:9px 12px;border:1px solid #ccd6e2;border-radius:8px;background:white;font-weight:600;color:var(--navy)">
+      <option value="Todos">Filtrar: Todos os status</option>
+      <option value="Planejada">Planejada (Empenhada)</option>
+      <option value="Em produção">Em produção</option>
+      <option value="Concluída">Concluída</option>
+      <option value="Cancelada">Cancelada</option>
+    </select>
+    <button class="btn primary" onclick="showForm('prodForm')">+ Nova ordem</button>
+  </div>
+</div>
+<div class="box" id="prodForm" style="display:none;margin-bottom:12px"><div class="formgrid">
 <div class="field"><label>Data prevista</label><input id="pDate" type="date"></div><div class="field"><label>Ordem de produção</label><input id="pOrder" placeholder="OP-303"></div><div class="field"><label>Produto</label><select id="pProduct"><option>Argamassa AC-I</option><option>Argamassa AC-II</option></select></div><div class="field"><label>Quantidade (t)</label><input id="pQty" type="number" min="0.01" step="0.01"></div>
-</div><div class="actions"><button class="btn green" onclick="saveProduction()">Salvar programação</button><button class="btn" onclick="hideForm('prodForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Data</th><th>OP</th><th>Produto</th><th>Quantidade (t)</th><th>Necessidade estimada</th><th>Status</th></tr></thead><tbody id="productionTable"></tbody></table></div>
-<p class="muted">Necessidade estimada calculada pela estrutura demonstrativa de produto (BOM). Validar receitas e fichas técnicas reais antes do uso.</p>
+</div><div class="actions"><button class="btn green" onclick="saveProduction()">Salvar programação e empenhar insumos</button><button class="btn" onclick="hideForm('prodForm')">Cancelar</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>OP</th><th>Produto</th><th>Quantidade (t)</th><th>Necessidade estimada (BOM)</th><th>Situação do Estoque</th><th>Atualizar Status</th></tr></thead><tbody id="productionTable"></tbody></table></div>
+<p class="muted"><b>Fluxo inteligente:</b> Ordens <i>Planejadas</i> reservam (empenham) o saldo imediatamente e alertam o Painel se faltar insumo para a carteira. Ao mudar para <i>Em produção</i>, ocorre a baixa física pelos lotes PVPS.</p>
 </section>
 
 <section id="compras" class="panel">
@@ -179,7 +200,7 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 
 <section id="recebimento" class="panel">
 <div class="section"><h2>Recebimento e não conformidades</h2><button class="btn primary" onclick="showForm('recForm')">+ Registrar recebimento</button></div>
-<div class="box" id="recForm" style="display:none"><div class="formgrid">
+<div class="box" id="recForm" style="display:none;margin-bottom:12px"><div class="formgrid">
 <div class="field"><label>Data</label><input id="rDate" type="date"></div><div class="field"><label>Pedido / NF</label><input id="rDoc"></div><div class="field"><label>Material</label><select id="rMaterial"></select></div><div class="field"><label>Fornecedor</label><input id="rSupplier"></div>
 <div class="field"><label>Lote</label><input id="rLot"></div><div class="field"><label>Quantidade recebida</label><input id="rQty" type="number" min="0" step="0.01"></div><div class="field"><label>Quantidade não conforme</label><input id="rBadQty" type="number" min="0" step="0.01"></div><div class="field"><label>Resultado</label><select id="rResult"><option>Conforme</option><option>Não conforme parcial</option><option>Não conforme</option></select></div>
 <div class="field" style="grid-column:span 2"><label>Ocorrência / ação</label><input id="rAction"></div>
@@ -211,6 +232,7 @@ lots:[
 {code:"MP003",lot:"CAL-C02",qty:32,exp:"2027-10-20",status:"Liberado"},
 {code:"MP004",lot:"ADT-D10",qty:1575,exp:"2027-06-10",status:"Liberado"},
 {code:"MP004",lot:"ADT-D11",qty:295,exp:"2027-06-15",status:"Bloqueado"},
+{code:"MP005",lot:"HID-F01",qty:900,exp:"2027-09-30",status:"Liberado"},
 {code:"MP006",lot:"EMB-E31",qty:18000,exp:"2028-01-01",status:"Liberado"}
 ],
 moves:[
@@ -220,14 +242,14 @@ moves:[
 {date:"2026-12-02",code:"MP003",type:"Consumo",qty:3,doc:"OP-221",lot:"CAL-C02",owner:"Produção",note:"Exemplo"},
 {date:"2026-12-02",code:"MP004",type:"Perda",qty:25,doc:"NC-015",lot:"ADT-D10",owner:"Qualidade",note:"Perda demonstrativa"},
 {date:"2026-12-01",code:"MP006",type:"Entrada",qty:2000,doc:"NF-1003",lot:"EMB-E31",owner:"Almoxarifado",note:"Exemplo"}],
-production:[{date:"2026-12-05",order:"OP-301",product:"Argamassa AC-I",qty:40,status:"Planejada"},{date:"2026-12-06",order:"OP-302",product:"Argamassa AC-II",qty:25,status:"Planejada"}],
+production:[{date:"2026-12-05",order:"OP-301",product:"Argamassa AC-I",qty:40,status:"Planejada",deducted:false},{date:"2026-12-06",order:"OP-302",product:"Argamassa AC-II",qty:25,status:"Planejada",deducted:false}],
 purchases:[{order:"PC-5001",code:"MP001",supplier:"Cimentos Minas",qty:30,date:"2026-12-01",lead:8,due:"2026-12-11",status:"Pedido emitido"},{order:"PC-5002",code:"MP004",supplier:"Química Técnica",qty:500,date:"2026-12-02",lead:12,due:"2026-12-18",status:"Aguardando"}],
 receiving:[{date:"2026-12-01",doc:"NF-1001",code:"MP001",supplier:"Cimentos Minas",lot:"CIM-A12",qty:10,bad:0,result:"Conforme",action:"Exemplo"},{date:"2026-12-02",doc:"NF-1004",code:"MP004",supplier:"Química Técnica",lot:"ADT-D11",qty:300,bad:5,result:"Não conforme parcial",action:"Segregar e comunicar fornecedor"}]
 };
 
 let data;
 try{
-  data=JSON.parse(localStorage.getItem("spim_supermax_data_v2"))||seed;
+  data=JSON.parse(localStorage.getItem("spim_supermax_data_v5"))||seed;
   if(!data.lots) data.lots=seed.lots;
 }catch(e){data=seed}
 
@@ -235,14 +257,37 @@ const bom={"Argamassa AC-I":{"MP001":.25,"MP002":.70,"MP003":.04,"MP004":.8,"MP0
 const $=id=>document.getElementById(id), fmt=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
 const today=()=>new Date().toISOString().split("T")[0];
 
-function persist(){localStorage.setItem("spim_supermax_data_v2",JSON.stringify(data));render()}
-function balance(m){return Number(m.initial||0)+data.moves.filter(x=>x.code===m.code&&x.type==="Entrada").reduce((a,x)=>a+Number(x.qty),0)-data.moves.filter(x=>x.code===m.code&&x.type==="Consumo").reduce((a,x)=>a+Number(x.qty),0)-data.moves.filter(x=>x.code===m.code&&x.type==="Perda").reduce((a,x)=>a+Number(x.qty),0)}
+function persist(){localStorage.setItem("spim_supermax_data_v5",JSON.stringify(data));render()}
+
+/* --- CÁLCULOS DE SALDO FÍSICO, EMPENHADO (OPs) E DISPONÍVEL --- */
+function balance(m){
+  return Number(m.initial||0)
+    +data.moves.filter(x=>x.code===m.code&&x.type==="Entrada").reduce((a,x)=>a+Number(x.qty),0)
+    -data.moves.filter(x=>x.code===m.code&&x.type==="Consumo").reduce((a,x)=>a+Number(x.qty),0)
+    -data.moves.filter(x=>x.code===m.code&&x.type==="Perda").reduce((a,x)=>a+Number(x.qty),0);
+}
+function committed(m){
+  return data.production
+    .filter(p=>p.status==="Planejada" && !p.deducted)
+    .reduce((sum,p)=>{
+      const rate=(bom[p.product]||{})[m.code]||0;
+      return sum + (rate * Number(p.qty));
+    },0);
+}
+function available(m){
+  return Number((balance(m) - committed(m)).toFixed(4));
+}
 function reorder(m){return Number(m.use)*Number(m.lead)+Number(m.safety)}
-function suggested(m){return balance(m)<=reorder(m)?Math.max(0,Number(m.use)*15+Number(m.safety)-balance(m)):0}
+function suggested(m){
+  const avail=available(m), pp=reorder(m);
+  return avail<=pp ? Math.max(0, Number(m.use)*15 + Number(m.safety) - avail) : 0;
+}
+
 function matObj(code){return data.materials.find(m=>m.code===code)}
 function matName(code){return matObj(code)?.name||code}
 function badge(text,kind){return `<span class="badge ${kind}">${text}</span>`}
-function showForm(id){$(id).style.display="block"}function hideForm(id){$(id).style.display="none"}
+function showForm(id){$(id).style.display="block"; if(id==="moveForm") updateMoveLotHint();}
+function hideForm(id){$(id).style.display="none"}
 function fillSelect(id){if($(id)) $(id).innerHTML=data.materials.map(m=>`<option value="${m.code}">${m.code} · ${m.name}</option>`).join("")}
 
 let html5QrCode=null, activeLot=null;
@@ -390,6 +435,87 @@ function toggleLotStatus(code,lotCode){
   if(activeLot && activeLot.code===code && activeLot.lot===lotCode) processQRCode(`${code}|${lotCode}`);
 }
 
+/* --- BAIXA NA ENTRADA EM PRODUÇÃO (CONVERTE EMPENHO EM BAIXA FÍSICA PVPS) --- */
+function deductBomForOrder(p){
+  const recipe=bom[p.product]||{};
+  let missing=[];
+  Object.entries(recipe).forEach(([code,rate])=>{
+    const needed=Number((rate*p.qty).toFixed(4));
+    const availLots=data.lots
+      .filter(l=>l.code===code && l.status==="Liberado" && l.qty>0)
+      .sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
+    const totalAvail=availLots.reduce((a,l)=>a+l.qty,0);
+    if(totalAvail<needed){
+      missing.push(`${matName(code)} (necessário: ${fmt(needed)}, disponível em lotes liberados: ${fmt(totalAvail)})`);
+    }
+  });
+
+  if(missing.length>0){
+    alert("Não foi possível iniciar a produção por falta de saldo físico em lotes liberados:\n\n- "+missing.join("\n- "));
+    return false;
+  }
+
+  Object.entries(recipe).forEach(([code,rate])=>{
+    let remaining=Number((rate*p.qty).toFixed(4));
+    const availLots=data.lots
+      .filter(l=>l.code===code && l.status==="Liberado" && l.qty>0)
+      .sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
+    for(let l of availLots){
+      if(remaining<=0) break;
+      const take=Math.min(l.qty, remaining);
+      l.qty=Number((l.qty-take).toFixed(4));
+      remaining=Number((remaining-take).toFixed(4));
+      data.moves.push({
+        date:today(),code:code,type:"Consumo",qty:take,
+        doc:p.order,lot:l.lot,owner:"Linha de Produção",note:`Entrada em produção (${p.product} - PVPS)`
+      });
+    }
+  });
+  p.deducted=true;
+  return true;
+}
+
+function updateProductionStatus(idx, newStatus){
+  const p=data.production[idx];
+  if(!p) return;
+
+  if(newStatus==="Em produção" && !p.deducted){
+    if(confirm(`Ao colocar a ${p.order} (${p.product} - ${fmt(p.qty)} t) EM PRODUÇÃO, o empenho vira baixa física definitiva.\nDeseja baixar automaticamente a receita (BOM) dos lotes liberados mais antigos (PVPS) agora?`)){
+      if(!deductBomForOrder(p)){
+        persist();
+        return;
+      }
+      alert(`Insumos da ${p.order} baixados fisicamente do estoque para a linha de produção!`);
+    }
+  }else if(newStatus==="Concluída" && !p.deducted){
+    if(confirm(`A ${p.order} ainda não teve baixa física dos insumos.\nDeseja baixar a receita (BOM) dos lotes PVPS agora ao concluir?`)){
+      if(!deductBomForOrder(p)){
+        persist();
+        return;
+      }
+      alert(`Ordem ${p.order} concluída e insumos baixados!`);
+    }
+  }else if(newStatus==="Cancelada" && p.deducted){
+    if(confirm(`A ${p.order} já havia baixado insumos fisicamente.\nDeseja ESTORNAR (devolver) esses materiais aos lotes de origem?`)){
+      const opMoves=data.moves.filter(m=>m.doc===p.order && m.type==="Consumo");
+      opMoves.forEach(m=>{
+        const lotObj=data.lots.find(l=>l.code===m.code && l.lot===m.lot);
+        if(lotObj) lotObj.qty=Number((lotObj.qty+Number(m.qty)).toFixed(4));
+        data.moves.push({
+          date:today(),code:m.code,type:"Entrada",qty:m.qty,
+          doc:p.order,lot:m.lot,owner:"Estorno Produção",note:`Estorno por cancelamento da ${p.order}`
+        });
+      });
+      p.deducted=false;
+      alert(`Insumos da ${p.order} estornados para o estoque!`);
+    }
+  }
+
+  p.status=newStatus;
+  persist();
+}
+
+/* --- ATUALIZAÇÃO STATUS COMPRAS --- */
 function updatePurchaseStatus(idx, newStatus){
   const p=data.purchases[idx];
   if(!p) return;
@@ -405,6 +531,13 @@ function updatePurchaseStatus(idx, newStatus){
     }
   }
   persist();
+}
+
+function updateMoveLotHint(){
+  const code=$("vMaterial")?.value;
+  const list=$("vLotSuggestions");
+  if(!list || !code) return;
+  list.innerHTML=data.lots.filter(l=>l.code===code).map(l=>`<option value="${l.lot}">Saldo: ${fmt(l.qty)} (${l.status})</option>`).join("");
 }
 
 function renderQrLabels(){
@@ -449,17 +582,47 @@ function renderQrLabels(){
 }
 
 function render(){
-  const critical=data.materials.filter(m=>balance(m)<=reorder(m)).length;
+  const critical=data.materials.filter(m=>available(m)<=reorder(m)).length;
   const losses=data.moves.filter(m=>m.type==="Perda").reduce((a,x)=>a+Number(x.qty),0);
   const open=data.purchases.filter(p=>["Pedido emitido","Aguardando"].includes(p.status)).length;
   const ncs=data.receiving.filter(r=>r.result!=="Conforme").length;
   $("kpis").innerHTML=[
     ["Matérias-primas",data.materials.length],["Abaixo do ponto de pedido",critical],["Perdas registradas",fmt(losses)],["Pedidos em aberto",open]
   ].map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
-  $("alerts").innerHTML=data.materials.map(m=>{let b=balance(m),p=reorder(m),critical=b<=p;return `<tr><td><b>${m.name}</b><div class="muted">${m.code}</div></td><td>${fmt(b)} ${m.unit}</td><td>${fmt(p)} ${m.unit}</td><td>${m.lead} dias</td><td>${badge(critical?"REPOR":"OK",critical?"bad":"ok")}</td><td>${fmt(suggested(m))} ${m.unit}</td></tr>`}).join("");
-  $("materialsTable").innerHTML=data.materials.map(m=>{let b=balance(m),p=reorder(m);return `<tr><td>${m.code}</td><td>${m.name}</td><td>${m.unit}</td><td>${m.supplier}</td><td>${fmt(m.use)}</td><td>${m.lead}</td><td>${fmt(m.safety)}</td><td>${fmt(b)}</td><td>${fmt(p)}</td><td>${badge(b<=p?"REPOR":"OK",b<=p?"bad":"ok")}</td><td><button class="btn danger" onclick="deleteMaterial('${m.code}')">Excluir</button></td></tr>`}).join("");
+
+  $("alerts").innerHTML=data.materials.map(m=>{
+    let b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
+    return `<tr>
+      <td><b>${m.name}</b><div class="muted">${m.code}</div></td>
+      <td>${fmt(b)} ${m.unit}</td>
+      <td>${c>0?`<span style="color:#925700;font-weight:650">− ${fmt(c)} ${m.unit}</span>`:`0 ${m.unit}`}</td>
+      <td><b style="color:${av<0?'#b42318':'#17365d'}">${fmt(av)} ${m.unit}</b></td>
+      <td>${fmt(p)} ${m.unit}</td>
+      <td>${m.lead} dias</td>
+      <td>${badge(av<0?"DÉFICIT OP":(crit?"REPOR":"OK"),crit?"bad":"ok")}</td>
+      <td><b>${fmt(suggested(m))} ${m.unit}</b></td>
+    </tr>`;
+  }).join("");
+
+  $("materialsTable").innerHTML=data.materials.map(m=>{
+    let b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
+    return `<tr><td>${m.code}</td><td>${m.name}</td><td>${m.unit}</td><td>${m.supplier}</td><td>${fmt(m.use)}</td><td>${m.lead}</td><td>${fmt(m.safety)}</td><td>${fmt(b)}</td><td>${fmt(c)}</td><td><b>${fmt(av)}</b></td><td>${fmt(p)}</td><td>${badge(crit?"REPOR":"OK",crit?"bad":"ok")}</td><td><button class="btn danger" onclick="deleteMaterial('${m.code}')">Excluir</button></td></tr>`;
+  }).join("");
+
   $("movesTable").innerHTML=data.moves.slice().reverse().map(x=>`<tr><td>${x.date}</td><td>${matName(x.code)}</td><td>${x.type}</td><td>${fmt(x.qty)}</td><td>${x.doc||""}</td><td><b>${x.lot||""}</b></td><td>${x.owner||""}</td><td>${x.note||""}</td></tr>`).join("");
-  $("productionTable").innerHTML=data.production.map(p=>{let req=Object.entries(bom[p.product]||{}).map(([code,rate])=>`${matName(code)}: ${fmt(rate*p.qty)}`).join(" · ");return `<tr><td>${p.date}</td><td>${p.order}</td><td>${p.product}</td><td>${fmt(p.qty)}</td><td>${req}</td><td>${badge(p.status,"warn")}</td></tr>`}).join("");
+
+  const prodFilter=$("prodStatusFilter")?$("prodStatusFilter").value:"Todos";
+  const prodStatuses=["Planejada","Em produção","Concluída","Cancelada"];
+  $("productionTable").innerHTML=data.production
+    .map((p,idx)=>({...p,idx}))
+    .filter(p=>prodFilter==="Todos"||p.status===prodFilter)
+    .map(p=>{
+      let req=Object.entries(bom[p.product]||{}).map(([code,rate])=>`${matName(code)}: ${fmt(rate*p.qty)}`).join(" · ");
+      let cls=p.status==="Concluída"?"st-ok":(p.status==="Cancelada"?"st-bad":(p.status==="Em produção"?"st-info":"st-warn"));
+      let opts=prodStatuses.map(s=>`<option value="${s}" ${p.status===s?"selected":""}>${s}</option>`).join("");
+      let stockTag=p.deducted?badge("Baixa física efetuada","ok"):(p.status==="Cancelada"?badge("Liberado","info"):badge("Saldo empenhado","warn"));
+      return `<tr><td>${p.date}</td><td><b>${p.order}</b></td><td>${p.product}</td><td>${fmt(p.qty)}</td><td>${req}</td><td>${stockTag}</td><td><select class="status-select ${cls}" onchange="updateProductionStatus(${p.idx},this.value)">${opts}</select></td></tr>`;
+    }).join("");
 
   const filterVal=$("buyStatusFilter")?$("buyStatusFilter").value:"Todos";
   const statusOptions=["Pedido emitido","Aguardando","Recebido","Cancelado"];
@@ -477,35 +640,4 @@ function render(){
   $("metrics").innerHTML=[
     ["Não conformidades",ncs],["Pedidos em aberto",open],["Materiais críticos",critical],["Perdas registradas",fmt(losses)]
   ].map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
-  ["vMaterial","bMaterial","rMaterial","nlMat"].forEach(fillSelect);
-  renderQrLabels();
-}
-
-function saveMaterial(){let m={code:$("mCode").value.trim(),name:$("mName").value.trim(),unit:$("mUnit").value.trim(),supplier:$("mSupplier").value.trim(),use:+$("mUse").value,lead:+$("mLead").value,safety:+$("mSafety").value,initial:+$("mInitial").value};if(!m.code||!m.name||data.materials.some(x=>x.code===m.code)){alert("Informe código e nome únicos.");return}data.materials.push(m);persist();hideForm("materialForm")}
-function saveMove(){let x={date:$("vDate").value,code:$("vMaterial").value,type:$("vType").value,qty:+$("vQty").value,doc:$("vDoc").value,lot:$("vLot").value,owner:$("vOwner").value,note:$("vNote").value};if(!x.date||!x.code||x.qty<=0){alert("Preencha data, material e quantidade válida.");return}data.moves.push(x);persist();hideForm("moveForm")}
-function saveProduction(){let p={date:$("pDate").value,order:$("pOrder").value,product:$("pProduct").value,qty:+$("pQty").value,status:"Planejada"};if(!p.date||!p.order||p.qty<=0){alert("Preencha data, OP e quantidade.");return}data.production.push(p);persist();hideForm("prodForm")}
-function savePurchase(){let p={order:$("bOrder").value,code:$("bMaterial").value,supplier:$("bSupplier").value,qty:+$("bQty").value,date:$("bDate").value,lead:+$("bLead").value,due:$("bDue").value,status:$("bStatus").value};if(!p.order||!p.date||!p.due||p.qty<=0){alert("Preencha pedido, datas e quantidade.");return}data.purchases.push(p);persist();hideForm("buyForm")}
-function saveReceiving(){
-  let r={date:$("rDate").value,doc:$("rDoc").value,code:$("rMaterial").value,supplier:$("rSupplier").value,lot:$("rLot").value.trim().toUpperCase(),qty:+$("rQty").value,bad:+$("rBadQty").value,result:$("rResult").value,action:$("rAction").value};
-  if(!r.date||!r.doc||r.qty<0){alert("Preencha data, documento e quantidade.");return}
-  data.receiving.push(r);
-  const goodQty=Math.max(0,r.qty-r.bad);
-  if(goodQty>0 && r.lot){
-    const existing=data.lots.find(l=>l.code===r.code && l.lot===r.lot);
-    const st=r.result==="Não conforme"?"Bloqueado":"Liberado";
-    if(existing){existing.qty+=goodQty}else{data.lots.unshift({code:r.code,lot:r.lot,qty:goodQty,exp:"",status:st})}
-    data.moves.push({date:r.date,code:r.code,type:"Entrada",qty:goodQty,doc:r.doc,lot:r.lot,owner:"Recebimento",note:`Recebimento (${r.result})`});
-  }
-  persist();hideForm("recForm");
-}
-function deleteMaterial(code){if(!confirm("Excluir cadastro? Movimentações antigas podem continuar referenciando este código."))return;data.materials=data.materials.filter(m=>m.code!==code);persist()}
-
-document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
-  stopScanner();
-  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
-  document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
-  b.classList.add("active");
-  $(b.dataset.tab).classList.add("active");
-}));
-render();
-</script></body></html>
+  ["vMaterial","bMaterial","rMaterial","nlMat"].forEach(
