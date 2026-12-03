@@ -225,10 +225,12 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 <ul><li><b>Acuracidade:</b> itens conferidos sem divergência ÷ itens inventariados × 100 (registrar contagens físicas para apuração).</li><li><b>Ruptura:</b> ocorrências de falta de material que afetaram a produção por período.</li><li><b>Perdas:</b> quantidade perdida ÷ quantidade consumida/recebida, com unidade e critério consistentes.</li><li><b>Entrega no prazo:</b> pedidos entregues até a data acordada ÷ pedidos recebidos × 100.</li><li><b>Giro:</b> consumo do período ÷ estoque médio do período (usar valores/quantidades comparáveis).</li></ul>
 </div>
 </section>
+
+<div id="sysHealth" style="margin-top:16px;font-size:11px;color:#64748b;text-align:right"></div>
 </div>
 
 <script>
-// 1. ATIVAÇÃO IMEDIATA DA NAVEGAÇÃO (GARANTE QUE OS CLIQUES NUNCA TRAVEM)
+// 1. ATIVAÇÃO IMEDIATA DA NAVEGAÇÃO
 document.querySelectorAll("nav button").forEach(function(btn){
   btn.addEventListener("click", function(){
     try{ stopScanner(); }catch(e){}
@@ -280,12 +282,12 @@ var seed = {
   ]
 };
 
-var STORAGE_KEY = "spim_supermax_data_v9";
+var STORAGE_KEY = "spim_supermax_data_v10";
 var data = null;
 
-// MIGRAÇÃO AUTOMÁTICA DOS DADOS ANTERIORES PARA NÃO PERDER SUAS SIMULAÇÕES
 try{
   var raw = localStorage.getItem(STORAGE_KEY)
+    || localStorage.getItem("spim_supermax_data_v9")
     || localStorage.getItem("spim_supermax_data_v8")
     || localStorage.getItem("spim_supermax_data_v7")
     || localStorage.getItem("spim_supermax_data_v6")
@@ -305,4 +307,582 @@ try{
   data = JSON.parse(JSON.stringify(seed));
 }
 
-var bom =
+var bom = {
+  "Argamassa AC-I":{"MP001":0.25,"MP002":0.70,"MP003":0.04,"MP004":0.8,"MP006":50},
+  "Argamassa AC-II":{"MP001":0.30,"MP002":0.64,"MP003":0.03,"MP004":1.1,"MP005":0.25,"MP006":50}
+};
+
+function $(id){ return document.getElementById(id); }
+function fmt(n){ return Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2}); }
+function today(){ return new Date().toISOString().split("T")[0]; }
+
+function persist(){
+  try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }catch(e){}
+  render();
+}
+
+function resetDemoData(){
+  if(!confirm("Deseja restaurar todos os dados iniciais de demonstração?")) return;
+  data = JSON.parse(JSON.stringify(seed));
+  persist();
+}
+
+function balance(m){
+  var ent = data.moves.filter(function(x){return x.code===m.code && x.type==="Entrada";}).reduce(function(a,x){return a+Number(x.qty);},0);
+  var con = data.moves.filter(function(x){return x.code===m.code && x.type==="Consumo";}).reduce(function(a,x){return a+Number(x.qty);},0);
+  var per = data.moves.filter(function(x){return x.code===m.code && x.type==="Perda";}).reduce(function(a,x){return a+Number(x.qty);},0);
+  return Number(m.initial||0) + ent - con - per;
+}
+
+function committed(m){
+  return data.production
+    .filter(function(p){return p.status==="Planejada" && !p.deducted;})
+    .reduce(function(sum,p){
+      var rate = (bom[p.product]||{})[m.code] || 0;
+      return sum + (rate * Number(p.qty));
+    },0);
+}
+
+function available(m){ return Number((balance(m) - committed(m)).toFixed(4)); }
+function reorder(m){ return Number(m.use)*Number(m.lead) + Number(m.safety); }
+function suggested(m){
+  var av = available(m), pp = reorder(m);
+  return av<=pp ? Math.max(0, Number(m.use)*15 + Number(m.safety) - av) : 0;
+}
+
+function matObj(code){ return data.materials.find(function(m){return m.code===code;}); }
+function matName(code){ var m = matObj(code); return m ? m.name : code; }
+function badge(text,kind){ return '<span class="badge '+kind+'">'+text+'</span>'; }
+function showForm(id){ if($(id)) $(id).style.display="block"; }
+function hideForm(id){ if($(id)) $(id).style.display="none"; }
+function fillSelect(id){
+  if($(id)) $(id).innerHTML = data.materials.map(function(m){return '<option value="'+m.code+'">'+m.code+' · '+m.name+'</option>';}).join("");
+}
+
+var html5QrCode = null, activeLot = null;
+
+function showCamError(msg){
+  var box = $("camErrorMsg");
+  if(box){ box.style.display="block"; box.innerHTML=msg; }
+}
+
+async function startScanner(){
+  $("camErrorMsg").style.display="none";
+  if(typeof Html5Qrcode==="undefined"){
+    showCamError("<b>Sem conexão com a biblioteca de câmera.</b> Use o botão <b>📁 Ler Foto do QR Code</b>.");
+    return;
+  }
+  try{
+    var cameras = await Html5Qrcode.getCameras();
+    if(!cameras || cameras.length===0){
+      showCamError("Nenhuma câmera encontrada neste aparelho.");
+      return;
+    }
+    $("stopScanBtn").style.display="inline-block";
+    html5QrCode = new Html5Qrcode("reader");
+    var camId = cameras.length>1 ? cameras[cameras.length-1].id : cameras[0].id;
+    await html5QrCode.start(camId,{fps:10,qrbox:{width:220,height:220}},function(decodedText){
+      stopScanner();
+      processQRCode(decodedText);
+    },function(){});
+  }catch(err){
+    $("stopScanBtn").style.display="none";
+    showCamError("<b>Não foi possível iniciar a câmera ao vivo.</b> Use o botão <b>📁 Ler Foto do QR Code</b> ou o seletor abaixo.");
+  }
+}
+
+function scanFromFile(input){
+  if(!input.files || !input.files[0]) return;
+  $("camErrorMsg").style.display="none";
+  var scanner = new Html5Qrcode("reader");
+  scanner.scanFile(input.files[0],true)
+    .then(function(decodedText){ scanner.clear(); processQRCode(decodedText); })
+    .catch(function(){ scanner.clear(); showCamError("Não foi possível identificar um QR Code nítido nessa imagem."); });
+  input.value="";
+}
+
+function stopScanner(){
+  if(html5QrCode){
+    html5QrCode.stop().then(function(){ html5QrCode.clear(); $("stopScanBtn").style.display="none"; }).catch(function(){});
+  }
+}
+
+function processQRCode(payload){
+  if(!payload) return;
+  var parts = payload.trim().split("|");
+  if(parts.length<2){ alert("QR Code inválido. Formato esperado: CÓDIGO|LOTE"); return; }
+  var mCode = parts[0], lCode = parts[1];
+  var mat = matObj(mCode);
+  var lot = data.lots.find(function(l){ return l.code===mCode && l.lot.toUpperCase()===lCode.toUpperCase(); });
+  if(!mat || !lot){ alert("Material ou Lote não encontrado: "+payload); return; }
+
+  activeLot = lot;
+  $("qMatName").value = mat.code+" · "+mat.name;
+  $("qLotCode").value = lot.lot;
+  $("qUnit").textContent = mat.unit;
+  $("qQty").value = "";
+  $("usbScanInput").value = "";
+
+  var banner = $("lotStatusBanner");
+  if(lot.status==="Bloqueado"){
+    banner.className = "lot-info blocked";
+    banner.innerHTML = "<b>⛔ LOTE BLOQUEADO PELA QUALIDADE!</b><br>Saldo retido: <b>"+fmt(lot.qty)+" "+mat.unit+"</b> · Validade: "+(lot.exp||"N/A")+"<br><i>Uso proibido na produção até liberação.</i>";
+    $("btnConfirmQrOut").disabled = true;
+    $("btnConfirmQrOut").style.opacity = "0.5";
+  }else{
+    banner.className = "lot-info";
+    banner.innerHTML = "<b>✅ Lote Liberado para Uso</b><br>Saldo disponível neste lote: <b>"+fmt(lot.qty)+" "+mat.unit+"</b> · Validade: "+(lot.exp||"N/A");
+    $("btnConfirmQrOut").disabled = false;
+    $("btnConfirmQrOut").style.opacity = "1";
+  }
+}
+
+function saveQrWithdraw(){
+  if(!activeLot) return;
+  if(activeLot.status==="Bloqueado"){ alert("Este lote está bloqueado pela Qualidade."); return; }
+  var qty = +$("qQty").value, doc = $("qDoc").value.trim(), owner = $("qOwner").value.trim(), type = $("qType").value;
+  if(qty<=0){ alert("Informe uma quantidade válida."); return; }
+  if(qty>activeLot.qty){ alert("Quantidade superior ao saldo disponível no lote ("+fmt(activeLot.qty)+")."); return; }
+  if(!doc || !owner){ alert("Informe o Pedido/OP e o Responsável."); return; }
+
+  activeLot.qty = Number((activeLot.qty-qty).toFixed(4));
+  data.moves.push({date:today(),code:activeLot.code,type:type,qty:qty,doc:doc,lot:activeLot.lot,owner:owner,note:"Baixa via leitura QR Code"});
+  persist();
+  alert("Baixa de "+fmt(qty)+" registrada com sucesso no lote "+activeLot.lot+"!");
+  processQRCode(activeLot.code+"|"+activeLot.lot);
+}
+
+function toggleLotStatus(code,lotCode){
+  var l = data.lots.find(function(x){ return x.code===code && x.lot===lotCode; });
+  if(!l) return;
+  l.status = l.status==="Liberado" ? "Bloqueado" : "Liberado";
+  persist();
+  if(activeLot && activeLot.code===code && activeLot.lot===lotCode) processQRCode(code+"|"+lotCode);
+}
+
+function deductBomForOrder(p){
+  var recipe = bom[p.product] || {};
+  var missing = [];
+  Object.keys(recipe).forEach(function(code){
+    var rate = recipe[code];
+    var needed = Number((rate*p.qty).toFixed(4));
+    var availLots = data.lots.filter(function(l){ return l.code===code && l.status==="Liberado" && l.qty>0; })
+      .sort(function(a,b){ return (a.exp||"9999").localeCompare(b.exp||"9999"); });
+    var totalAvail = availLots.reduce(function(a,l){ return a+l.qty; },0);
+    if(totalAvail<needed) missing.push(matName(code)+" (precisa: "+fmt(needed)+", disponível: "+fmt(totalAvail)+")");
+  });
+
+  if(missing.length>0){
+    alert("Não foi possível iniciar a produção por falta de saldo físico em lotes liberados:\\n\\n- "+missing.join("\\n- "));
+    return false;
+  }
+
+  Object.keys(recipe).forEach(function(code){
+    var rate = recipe[code];
+    var remaining = Number((rate*p.qty).toFixed(4));
+    var availLots = data.lots.filter(function(l){ return l.code===code && l.status==="Liberado" && l.qty>0; })
+      .sort(function(a,b){ return (a.exp||"9999").localeCompare(b.exp||"9999"); });
+    for(var i=0;i<availLots.length;i++){
+      var l = availLots[i];
+      if(remaining<=0) break;
+      var take = Math.min(l.qty, remaining);
+      l.qty = Number((l.qty-take).toFixed(4));
+      remaining = Number((remaining-take).toFixed(4));
+      data.moves.push({date:today(),code:code,type:"Consumo",qty:take,doc:p.order,lot:l.lot,owner:"Linha de Produção",note:"Entrada em produção ("+p.product+" - PVPS)"});
+    }
+  });
+  p.deducted = true;
+  return true;
+}
+
+function updateProductionStatus(idx, newStatus){
+  var p = data.production[idx];
+  if(!p) return;
+
+  if(newStatus==="Em produção" && !p.deducted){
+    if(confirm("Ao colocar "+p.order+" ("+p.product+" - "+fmt(p.qty)+" t) EM PRODUÇÃO, os insumos saem fisicamente do estoque.\\nConfirmar baixa automática pelos lotes PVPS agora?")){
+      if(!deductBomForOrder(p)){ persist(); return; }
+      alert("Insumos da "+p.order+" baixados fisicamente para a linha de produção!");
+    }
+  }else if(newStatus==="Concluída" && !p.deducted){
+    if(confirm(p.order+" ainda não teve baixa física dos insumos.\\nDeseja baixar a receita (BOM) dos lotes PVPS agora ao concluir?")){
+      if(!deductBomForOrder(p)){ persist(); return; }
+      alert("Pedido "+p.order+" concluído e insumos baixados!");
+    }
+  }else if(newStatus==="Cancelada" && p.deducted){
+    if(confirm(p.order+" já havia baixado insumos fisicamente.\\nDeseja ESTORNAR (devolver) esses materiais aos lotes de origem?")){
+      data.moves.filter(function(m){ return m.doc===p.order && m.type==="Consumo"; }).forEach(function(m){
+        var lotObj = data.lots.find(function(l){ return l.code===m.code && l.lot===m.lot; });
+        if(lotObj) lotObj.qty = Number((lotObj.qty+Number(m.qty)).toFixed(4));
+        data.moves.push({date:today(),code:m.code,type:"Entrada",qty:m.qty,doc:p.order,lot:m.lot,owner:"Estorno Produção",note:"Estorno cancelamento "+p.order});
+      });
+      p.deducted = false;
+      alert("Insumos da "+p.order+" estornados para o estoque!");
+    }
+  }
+
+  p.status = newStatus;
+  persist();
+}
+
+function updatePurchaseStatus(idx, newStatus){
+  var p = data.purchases[idx];
+  if(!p) return;
+  p.status = newStatus;
+  if(newStatus==="Recebido" && confirm("O pedido de compra "+p.order+" ("+fmt(p.qty)+" de "+matName(p.code)+") chegou!\\nDeseja registrar a entrada conforme no Recebimento e gerar a etiqueta QR Code do lote agora?")){
+    var lotCode = prompt("Informe o código do lote recebido (ex: LOT-2026):", "LOT-"+Math.floor(100+Math.random()*900));
+    if(lotCode && lotCode.trim()){
+      var cleanLot = lotCode.trim().toUpperCase();
+      var existing = data.lots.find(function(l){ return l.code===p.code && l.lot===cleanLot; });
+      if(existing){ existing.qty += Number(p.qty); }else{ data.lots.unshift({code:p.code,lot:cleanLot,qty:Number(p.qty),exp:"",status:"Liberado"}); }
+      data.moves.push({date:today(),code:p.code,type:"Entrada",qty:Number(p.qty),doc:p.order,lot:cleanLot,owner:"Recebimento/Compras",note:"Entrada via Pedido de Compra"});
+      data.receiving.unshift({date:today(),doc:"NF-"+p.order,buyOrder:p.order,code:p.code,supplier:p.supplier,lot:cleanLot,qty:Number(p.qty),bad:0,result:"Conforme",action:"Recebido via Pedido de Compra; etiqueta gerada"});
+    }
+  }
+  persist();
+}
+
+function openNewMaterial(){
+  $("matFormTitle").textContent="Cadastrar Nova Matéria-Prima";
+  $("mEditCode").value="";
+  $("mCode").value=""; $("mCode").disabled=false;
+  $("mName").value=""; $("mUnit").value=""; $("mSupplier").value="";
+  $("mUse").value=""; $("mLead").value=""; $("mSafety").value=""; $("mInitial").value="";
+  showForm("materialForm");
+}
+
+function editMaterial(code){
+  var m = matObj(code);
+  if(!m) return;
+  $("matFormTitle").textContent="Editar Parâmetros: "+m.code+" · "+m.name;
+  $("mEditCode").value=m.code;
+  $("mCode").value=m.code; $("mCode").disabled=true;
+  $("mName").value=m.name;
+  $("mUnit").value=m.unit;
+  $("mSupplier").value=m.supplier;
+  $("mUse").value=m.use;
+  $("mLead").value=m.lead;
+  $("mSafety").value=m.safety;
+  $("mInitial").value=m.initial;
+  showForm("materialForm");
+  $("materialForm").scrollIntoView({behavior:"smooth"});
+}
+
+function saveMaterial(){
+  var editCode = $("mEditCode").value;
+  var code = $("mCode").value.trim().toUpperCase();
+  var name = $("mName").value.trim();
+  var unit = $("mUnit").value.trim();
+  var supplier = $("mSupplier").value.trim();
+  var use = +$("mUse").value, lead = +$("mLead").value, safety = +$("mSafety").value, initial = +$("mInitial").value;
+
+  if(!code || !name || !unit){ alert("Informe código, nome e unidade."); return; }
+
+  if(editCode){
+    var m = matObj(editCode);
+    if(m){
+      m.name=name; m.unit=unit; m.supplier=supplier;
+      m.use=use; m.lead=lead; m.safety=safety; m.initial=initial;
+    }
+  }else{
+    if(data.materials.some(function(x){return x.code===code;})){
+      alert("Já existe um material cadastrado com este código.");
+      return;
+    }
+    data.materials.push({code:code,name:name,unit:unit,supplier:supplier,use:use,lead:lead,safety:safety,initial:initial});
+  }
+  persist();
+  hideForm("materialForm");
+}
+
+function updateBuyOrderSuggestions(){
+  var list = $("rBuyOrderList");
+  if(!list) return;
+  list.innerHTML = data.purchases
+    .filter(function(p){ return p.status!=="Recebido" && p.status!=="Cancelado"; })
+    .map(function(p){ return '<option value="'+p.order+'">'+p.order+' · '+matName(p.code)+' ('+fmt(p.qty)+')</option>'; })
+    .join("");
+}
+
+function autofillFromPurchase(orderCode){
+  if(!orderCode) return;
+  var p = data.purchases.find(function(x){ return x.order.toUpperCase()===orderCode.trim().toUpperCase(); });
+  if(p){
+    $("rMaterial").value = p.code;
+    $("rSupplier").value = p.supplier;
+    $("rQty").value = p.qty;
+  }
+}
+
+function openNewReceiving(){
+  $("recFormTitle").textContent="Novo Recebimento & Inspeção";
+  $("rEditIndex").value="-1";
+  $("rDate").value=today();
+  $("rDoc").value="";
+  $("rBuyOrder").value="";
+  $("rSupplier").value="";
+  $("rLot").value="";
+  $("rExp").value="";
+  $("rQty").value="";
+  $("rBadQty").value="0";
+  $("rResult").value="Conforme";
+  $("rAction").value="";
+  updateBuyOrderSuggestions();
+  showForm("recForm");
+}
+
+function editReceiving(idx){
+  var r = data.receiving[idx];
+  if(!r) return;
+  $("recFormTitle").textContent="Editar Recebimento / Ocorrência: "+r.doc+" (Lote "+r.lot+")";
+  $("rEditIndex").value=idx;
+  $("rDate").value=r.date;
+  $("rDoc").value=r.doc;
+  $("rBuyOrder").value=r.buyOrder||"";
+  $("rMaterial").value=r.code;
+  $("rSupplier").value=r.supplier;
+  $("rLot").value=r.lot;
+  var lotObj = data.lots.find(function(l){ return l.code===r.code && l.lot===r.lot; });
+  $("rExp").value = lotObj ? (lotObj.exp||"") : "";
+  $("rQty").value = Number((Number(r.qty)+Number(r.bad)).toFixed(4));
+  $("rBadQty").value = r.bad;
+  $("rResult").value = r.result;
+  $("rAction").value = r.action;
+  updateBuyOrderSuggestions();
+  showForm("recForm");
+  $("recForm").scrollIntoView({behavior:"smooth"});
+}
+
+function saveReceiving(){
+  var editIdx = parseInt($("rEditIndex").value,10);
+  var date = $("rDate").value, doc = $("rDoc").value.trim(), buyOrder = $("rBuyOrder").value.trim().toUpperCase();
+  var code = $("rMaterial").value, supplier = $("rSupplier").value.trim();
+  var lot = $("rLot").value.trim().toUpperCase(), exp = $("rExp").value;
+  var totalQty = +$("rQty").value, badQty = +$("rBadQty").value, result = $("rResult").value, action = $("rAction").value.trim();
+
+  if(!date || !doc || !lot || totalQty<=0){ alert("Preencha Data, Nota Fiscal (NF), Lote e Quantidade Total Recebida."); return; }
+  if(badQty>totalQty){ alert("A quantidade não conforme não pode ser maior que a total recebida."); return; }
+
+  var goodQty = Number((totalQty-badQty).toFixed(4));
+  var lotStatus = (result==="Não conforme") ? "Bloqueado" : "Liberado";
+  var qtyForLot = (result==="Não conforme") ? totalQty : goodQty;
+
+  if(editIdx>=0){
+    var old = data.receiving[editIdx];
+    var diffGood = goodQty - Number(old.qty);
+    var diffBad = badQty - Number(old.bad);
+
+    data.receiving[editIdx] = {date:date,doc:doc,buyOrder:buyOrder,code:code,supplier:supplier,lot:lot,qty:goodQty,bad:badQty,result:result,action:action||"Ocorrência atualizada"};
+
+    var existingLot = data.lots.find(function(l){ return l.code===code && l.lot===lot; });
+    if(existingLot){
+      var oldLotQ = old.result==="Não conforme" ? (Number(old.qty)+Number(old.bad)) : Number(old.qty);
+      existingLot.qty = Math.max(0, Number((existingLot.qty + (qtyForLot - oldLotQ)).toFixed(4)));
+      existingLot.status = lotStatus;
+      if(exp) existingLot.exp = exp;
+    }
+    if(diffGood!==0 && result!=="Não conforme"){
+      data.moves.push({date:today(),code:code,type:diffGood>0?"Entrada":"Consumo",qty:Math.abs(diffGood),doc:doc,lot:lot,owner:"Qualidade (Revisão)",note:"Ajuste por revisão de recebimento ("+result+")"});
+    }
+    if(diffBad!==0){
+      data.moves.push({date:today(),code:code,type:diffBad>0?"Perda":"Entrada",qty:Math.abs(diffBad),doc:doc,lot:lot,owner:"Qualidade (Revisão)",note:"Revisão de não conformidade: "+(action||result)});
+    }
+  }else{
+    data.receiving.unshift({date:date,doc:doc,buyOrder:buyOrder,code:code,supplier:supplier,lot:lot,qty:goodQty,bad:badQty,result:result,action:action||"Etiqueta QR gerada automaticamente"});
+
+    if(qtyForLot>0){
+      var existing = data.lots.find(function(l){ return l.code===code && l.lot===lot; });
+      if(existing){
+        existing.qty = Number((existing.qty+qtyForLot).toFixed(4));
+        existing.status = lotStatus;
+        if(exp) existing.exp = exp;
+      }else{
+        data.lots.unshift({code:code,lot:lot,qty:qtyForLot,exp:exp,status:lotStatus});
+      }
+    }
+
+    if(goodQty>0 && result!=="Não conforme"){
+      data.moves.push({date:date,code:code,type:"Entrada",qty:goodQty,doc:doc,lot:lot,owner:"Recebimento",note:"Entrada NF "+doc+" ("+result+")"});
+    }
+    if(badQty>0){
+      data.moves.push({date:date,code:code,type:"Perda",qty:badQty,doc:doc,lot:lot,owner:"Qualidade (Recebimento)",note:"Não conformidade NF "+doc+": "+(action||result)});
+    }
+  }
+
+  var linkedMsg = "";
+  if(buyOrder){
+    var purchase = data.purchases.find(function(p){ return p.order.toUpperCase()===buyOrder; });
+    if(purchase && purchase.status!=="Recebido"){
+      purchase.status = "Recebido";
+      linkedMsg = "\\n✅ O Pedido de Compra "+purchase.order+" foi atualizado automaticamente para RECEBIDO!";
+    }
+  }
+
+  persist();
+  hideForm("recForm");
+  alert("Recebimento salvo! Etiqueta QR Code do lote "+lot+" ("+lotStatus.toUpperCase()+") atualizada."+linkedMsg);
+}
+
+function renderQrLabels(){
+  var sim = $("simLotSelect");
+  if(sim){
+    sim.innerHTML = '<option value="">-- Selecione um lote para simular bipagem --</option>' +
+      data.lots.map(function(l){
+        var u = matObj(l.code) ? matObj(l.code).unit : "";
+        return '<option value="'+l.code+'|'+l.lot+'">'+l.code+' · Lote '+l.lot+' ('+fmt(l.qty)+' '+u+') ['+l.status+']</option>';
+      }).join("");
+  }
+  var area = $("printArea");
+  if(!area) return;
+  area.innerHTML = data.lots.map(function(l,idx){
+    var mat = matObj(l.code) || {name:l.code,unit:""};
+    var isBlocked = l.status==="Bloqueado";
+    var cardStyle = isBlocked ? "border-color:#ef4444;background:#fef2f2" : "";
+    var tagStyle = isBlocked ? "background:#b91c1c" : "";
+    var btnCls = isBlocked ? "green" : "danger";
+    var btnTxt = isBlocked ? "Liberar" : "Bloquear";
+    return '<div class="label-card" style="'+cardStyle+'">'+
+      '<div><h4>'+mat.name+'</h4><div class="lot-tag" style="'+tagStyle+'">'+l.code+' · LOTE '+l.lot+'</div></div>'+
+      '<div id="qr_canvas_'+idx+'" class="qr-box"></div>'+
+      '<div style="font-size:12px;color:#334155"><b>Saldo Lote:</b> '+fmt(l.qty)+' '+mat.unit+'<br>'+
+      (l.exp ? '<b>Validade:</b> '+l.exp+'<br>' : '')+
+      badge(l.status.toUpperCase(), isBlocked?"bad":"ok")+'</div>'+
+      '<div class="no-print" style="margin-top:10px;display:flex;gap:5px">'+
+      '<button class="btn sm" onclick="processQRCode(\''+l.code+'|'+l.lot+'\')">Dar Baixa</button>'+
+      '<button class="btn sm '+btnCls+'" onclick="toggleLotStatus(\''+l.code+'\',\''+l.lot+'\')">'+btnTxt+'</button>'+
+      '</div></div>';
+  }).join("");
+
+  if(typeof QRCode!=="undefined"){
+    data.lots.forEach(function(l,idx){
+      var el = $("qr_canvas_"+idx);
+      if(el){
+        el.innerHTML="";
+        new QRCode(el,{text:l.code+"|"+l.lot,width:110,height:110,colorDark:"#17365d",colorLight:"#ffffff"});
+      }
+    });
+  }
+}
+
+function render(){
+  try{
+    var critical = data.materials.filter(function(m){ return available(m)<=reorder(m); }).length;
+    var losses = data.moves.filter(function(m){ return m.type==="Perda"; }).reduce(function(a,x){ return a+Number(x.qty); },0);
+    var open = data.purchases.filter(function(p){ return p.status==="Pedido emitido" || p.status==="Aguardando"; }).length;
+    var ncs = data.receiving.filter(function(r){ return r.result!=="Conforme"; }).length;
+
+    $("kpis").innerHTML = [
+      ["Matérias-primas",data.materials.length],
+      ["Abaixo do ponto de pedido",critical],
+      ["Perdas registradas",fmt(losses)],
+      ["Pedidos compra em aberto",open]
+    ].map(function(item){ return '<div class="card"><small>'+item[0]+'</small><div class="value">'+item[1]+'</div></div>'; }).join("");
+
+    $("alerts").innerHTML = data.materials.map(function(m){
+      var b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
+      var empHtml = c>0 ? '<span style="color:#925700;font-weight:650">− '+fmt(c)+' '+m.unit+'</span>' : '0 '+m.unit;
+      var avColor = av<0 ? '#b42318' : '#17365d';
+      var stLabel = av<0 ? "DÉFICIT OP" : (crit ? "REPOR" : "OK");
+      return '<tr><td><b>'+m.name+'</b><div class="muted">'+m.code+'</div></td>'+
+        '<td>'+fmt(b)+' '+m.unit+'</td><td>'+empHtml+'</td>'+
+        '<td><b style="color:'+avColor+'">'+fmt(av)+' '+m.unit+'</b></td>'+
+        '<td>'+fmt(p)+' '+m.unit+'</td><td>'+m.lead+' dias</td>'+
+        '<td>'+badge(stLabel, crit?"bad":"ok")+'</td>'+
+        '<td><b>'+fmt(suggested(m))+' '+m.unit+'</b></td></tr>';
+    }).join("");
+
+    $("materialsTable").innerHTML = data.materials.map(function(m){
+      var b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
+      return '<tr><td><b>'+m.code+'</b></td><td>'+m.name+'</td><td>'+m.unit+'</td><td>'+m.supplier+'</td>'+
+        '<td>'+fmt(m.use)+'</td><td>'+m.lead+'</td><td>'+fmt(m.safety)+'</td>'+
+        '<td>'+fmt(b)+'</td><td>'+fmt(c)+'</td><td><b>'+fmt(av)+'</b></td><td>'+fmt(p)+'</td>'+
+        '<td>'+badge(crit?"REPOR":"OK", crit?"bad":"ok")+'</td>'+
+        '<td style="white-space:nowrap"><button class="btn sm" onclick="editMaterial(\''+m.code+'\')">Editar</button> <button class="btn sm danger" onclick="deleteMaterial(\''+m.code+'\')">Excluir</button></td></tr>';
+    }).join("");
+
+    $("movesTable").innerHTML = data.moves.slice().reverse().map(function(x){
+      return '<tr><td>'+x.date+'</td><td>'+matName(x.code)+'</td><td>'+x.type+'</td><td>'+fmt(x.qty)+'</td><td>'+(x.doc||"")+'</td><td><b>'+(x.lot||"")+'</b></td><td>'+(x.owner||"")+'</td><td>'+(x.note||"")+'</td></tr>';
+    }).join("");
+
+    var prodFilter = $("prodStatusFilter") ? $("prodStatusFilter").value : "Todos";
+    var prodStatuses = ["Planejada","Em produção","Concluída","Cancelada"];
+    $("productionTable").innerHTML = data.production
+      .map(function(p,idx){ return Object.assign({},p,{idx:idx}); })
+      .filter(function(p){ return prodFilter==="Todos" || p.status===prodFilter; })
+      .map(function(p){
+        var recipe = bom[p.product] || {};
+        var req = Object.keys(recipe).map(function(code){ return matName(code)+": "+fmt(recipe[code]*p.qty); }).join(" · ");
+        var cls = p.status==="Concluída" ? "st-ok" : (p.status==="Cancelada" ? "st-bad" : (p.status==="Em produção" ? "st-info" : "st-warn"));
+        var opts = prodStatuses.map(function(s){ return '<option value="'+s+'" '+(p.status===s?'selected':'')+'>'+s+'</option>'; }).join("");
+        var stockTag = p.deducted ? badge("Baixa física efetuada","ok") : (p.status==="Cancelada" ? badge("Liberado","info") : badge("Saldo empenhado","warn"));
+        return '<tr><td>'+p.date+'</td><td><b>'+p.order+'</b></td><td>'+p.product+'</td><td>'+fmt(p.qty)+'</td><td>'+req+'</td><td>'+stockTag+'</td>'+
+          '<td><select class="status-select '+cls+'" onchange="updateProductionStatus('+p.idx+',this.value)">'+opts+'</select></td></tr>';
+      }).join("");
+
+    var filterVal = $("buyStatusFilter") ? $("buyStatusFilter").value : "Todos";
+    var statusOptions = ["Pedido emitido","Aguardando","Recebido","Cancelado"];
+    $("purchasesTable").innerHTML = data.purchases
+      .map(function(p,idx){ return Object.assign({},p,{idx:idx}); })
+      .filter(function(p){ return filterVal==="Todos" || p.status===filterVal; })
+      .map(function(p){
+        var delay = (p.status==="Recebido"||p.status==="Cancelado") ? 0 : Math.max(0,Math.floor((new Date()-new Date(p.due+"T00:00:00"))/86400000));
+        var cls = p.status==="Recebido" ? "st-ok" : (p.status==="Cancelado" ? "st-bad" : "st-warn");
+        var opts = statusOptions.map(function(s){ return '<option value="'+s+'" '+(p.status===s?'selected':'')+'>'+s+'</option>'; }).join("");
+        return '<tr><td><b>'+p.order+'</b></td><td>'+matName(p.code)+'</td><td>'+p.supplier+'</td><td>'+fmt(p.qty)+'</td><td>'+p.date+'</td><td>'+p.lead+'</td><td>'+p.due+'</td>'+
+          '<td><select class="status-select '+cls+'" onchange="updatePurchaseStatus('+p.idx+',this.value)">'+opts+'</select></td>'+
+          '<td>'+(delay>0 ? badge(delay+" d","bad") : delay)+'</td></tr>';
+      }).join("");
+
+    $("receivingTable").innerHTML = data.receiving.map(function(r,idx){
+      var resBadge = r.result==="Conforme" ? "ok" : (r.result==="Não conforme parcial" ? "warn" : "bad");
+      return '<tr><td>'+r.date+'</td><td><b>'+r.doc+'</b></td><td>'+(r.buyOrder ? badge(r.buyOrder,"info") : "—")+'</td>'+
+        '<td>'+matName(r.code)+'</td><td>'+r.supplier+'</td><td><b>'+r.lot+'</b></td><td>'+fmt(r.qty)+'</td><td>'+fmt(r.bad)+'</td>'+
+        '<td>'+badge(r.result,resBadge)+'</td><td>'+r.action+'</td>'+
+        '<td><button class="btn sm" onclick="editReceiving('+idx+')">Editar</button></td></tr>';
+    }).join("");
+
+    $("metrics").innerHTML = [
+      ["Não conformidades",ncs],
+      ["Pedidos compra em aberto",open],
+      ["Materiais críticos",critical],
+      ["Perdas registradas",fmt(losses)]
+    ].map(function(item){ return '<div class="card"><small>'+item[0]+'</small><div class="value">'+item[1]+'</div></div>'; }).join("");
+
+    ["bMaterial","rMaterial"].forEach(fillSelect);
+    renderQrLabels();
+    if($("sysHealth")) $("sysHealth").textContent = "SPIM v10 · Sistema ativo e sincronizado ("+data.materials.length+" materiais, "+data.lots.length+" lotes)";
+  }catch(err){
+    if($("sysHealth")) $("sysHealth").textContent = "Erro de execução: " + err.message;
+  }
+}
+
+function saveProduction(){
+  var date=$("pDate").value, order=$("pOrder").value.trim(), product=$("pProduct").value, qty=+$("pQty").value;
+  if(!date||!order||qty<=0){ alert("Preencha data, pedido/OP e quantidade."); return; }
+  data.production.push({date:date,order:order,product:product,qty:qty,status:"Planejada",deducted:false});
+  persist();
+  hideForm("prodForm");
+  var recipe = bom[product] || {};
+  var alerts = Object.keys(recipe)
+    .map(function(code){ return matObj(code); })
+    .filter(function(m){ return m && available(m)<=reorder(m); })
+    .map(function(m){ return m.name+" (Disponível: "+fmt(available(m))+" "+m.unit+" | Ponto Pedido: "+fmt(reorder(m))+" "+m.unit+")"; });
+  if(alerts.length>0) alert("Pedido "+order+" salvo e insumos empenhados!\\n\\n⚠️ ATENÇÃO — Insumos abaixo do Ponto de Pedido:\\n- "+alerts.join("\\n- "));
+}
+
+function savePurchase(){
+  var p = {order:$("bOrder").value.trim().toUpperCase(),code:$("bMaterial").value,supplier:$("bSupplier").value,qty:+$("bQty").value,date:$("bDate").value,lead:+$("bLead").value,due:$("bDue").value,status:$("bStatus").value};
+  if(!p.order||!p.date||!p.due||p.qty<=0){ alert("Preencha pedido, datas e quantidade."); return; }
+  data.purchases.push(p);
+  persist();
+  hideForm("buyForm");
+}
+
+function deleteMaterial(code){
+  if(!confirm("Excluir cadastro?")) return;
+  data.materials = data.materials.filter(function(m){ return m.code!==code; });
+  persist();
+}
+
+render();
+</script></body></html>
