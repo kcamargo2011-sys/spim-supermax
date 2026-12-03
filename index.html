@@ -17,13 +17,13 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 .badge{display:inline-block;border-radius:30px;padding:4px 8px;font-size:11px;font-weight:700}.ok{background:#e5f3e7;color:#246b35}.warn{background:#fff1d6;color:#925700}.bad{background:#fde7e5;color:#a1261c}.info{background:#e0f2fe;color:#0369a1}
 .formgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.field label{display:block;font-size:12px;color:#526173;font-weight:650;margin-bottom:5px}.field input,.field select{width:100%;padding:9px;border:1px solid #ccd6e2;border-radius:7px;background:white}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 
-.status-select{padding:5px 8px;border-radius:20px;font-size:12px;font-weight:700;border:1px solid #cbd5e1;cursor:pointer}
+.status-select{padding:6px 10px;border-radius:20px;font-size:12px;font-weight:700;border:1px solid #cbd5e1;cursor:pointer;min-width:135px}
 .status-select.st-ok{background:#e5f3e7;color:#246b35;border-color:#b7dfc0}
 .status-select.st-warn{background:#fff1d6;color:#925700;border-color:#f3d299}
 .status-select.st-bad{background:#fde7e5;color:#a1261c;border-color:#f5b7b1}
 .status-select.st-info{background:#e0f2fe;color:#0369a1;border-color:#bae6fd}
 
-.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}
+.qr-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px;margin-top:12px}
 .label-card{background:white;border:2px dashed #94a3b8;border-radius:10px;padding:14px;text-align:center;display:flex;flex-direction:column;align-items:center;justify-content:space-between}
 .label-card h4{margin:0 0 4px;color:var(--navy);font-size:15px}
 .label-card .lot-tag{background:var(--navy);color:white;padding:3px 10px;border-radius:4px;font-weight:700;font-size:12px;letter-spacing:.5px;margin-bottom:8px}
@@ -31,7 +31,7 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 .scan-box{background:#f8fafc;border:2px dashed var(--teal);border-radius:12px;padding:16px;text-align:center}
 .lot-info{background:#eef6ff;border:1px solid #bfdbfe;border-radius:8px;padding:12px;margin-bottom:12px;font-size:13px}
 .lot-info.blocked{background:#fef2f2;border-color:#fecaca;color:#991b1b}
-#reader{width:100%;max-width:360px;margin:10px auto;border-radius:8px;overflow:hidden}
+#reader{width:100%;max-width:340px;margin:10px auto;border-radius:8px;overflow:hidden}
 #camErrorMsg{display:none;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px;border-radius:8px;font-size:12px;text-align:left;margin-top:10px}
 
 @media print{
@@ -44,31 +44,58 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
 @media(max-width:560px){.grid{grid-template-columns:1fr 1fr}.formgrid{grid-template-columns:1fr 1fr}.shell{padding:10px}header{padding:18px}.value{font-size:21px}}
 </style></head>
 <body>
-<header><h1>SPIM | Planejamento Inteligente de Materiais</h1><p>Supermax / ForteTraço · Planejamento, empenho de carteira, reposição e rastreabilidade por QR Code</p></header>
+<header><h1>SPIM | Planejamento Inteligente de Materiais</h1><p>Supermax / ForteTraço · Fluxo único: Recebimento → Etiqueta QR → Empenho de Vendas/OP → Reposição</p></header>
 <div class="shell">
-<div class="notice"><b>Ambiente demonstrativo:</b> os dados iniciais são fictícios e salvos no navegador deste dispositivo (localStorage). Ordens <i>Planejadas</i> empenham saldo automaticamente; a baixa física ocorre ao iniciar a produção ou bipar o QR Code.</div>
+<div class="notice"><b>Fluxo padronizado (sem duplicidade):</b> <b>1)</b> Toda entrada de insumo e inspeção ocorre em <i>Recebimento & Inspeção</i> (que gera a etiqueta QR automaticamente). <b>2)</b> A saída na fábrica ocorre via <i>Baixa por QR Code</i> ou ao iniciar uma <i>Ordem de Produção (Vendas)</i>.</div>
 <nav id="nav">
 <button class="active" data-tab="dashboard">Painel</button>
-<button data-tab="qrcode" style="background:#d1fae5;color:#065f46">📷 QR Code & Lotes</button>
+<button data-tab="recebimento">1. Recebimento & Inspeção</button>
+<button data-tab="qrcode" style="background:#d1fae5;color:#065f46">2. Baixa QR Code & Etiquetas</button>
+<button data-tab="producao">3. Pedidos Venda / Produção</button>
+<button data-tab="compras">4. Pedidos de Compra</button>
 <button data-tab="materiais">Matérias-primas</button>
-<button data-tab="movimentos">Movimentações</button>
-<button data-tab="producao">Produção</button>
-<button data-tab="compras">Compras</button>
-<button data-tab="recebimento">Recebimento & perdas</button>
+<button data-tab="movimentos">Histórico (Auditoria)</button>
 <button data-tab="indicadores">Indicadores</button>
 </nav>
 
+<!-- PAINEL -->
 <section id="dashboard" class="panel active">
 <div class="grid" id="kpis"></div>
-<div class="section"><h2>Alertas de reposição e comprometimento de carteira</h2><span class="muted">Saldo disponível (Físico − Empenhado em OPs) ≤ ponto de pedido</span></div>
-<div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Saldo físico</th><th>Empenhado (OPs)</th><th>Saldo disponível</th><th>Ponto de pedido</th><th>Lead time</th><th>Situação</th><th>Compra sugerida*</th></tr></thead><tbody id="alerts"></tbody></table></div>
-<p class="muted">*Sugestão indicativa para cobertura de 15 dias + estoque de segurança + eventual déficit de OPs planejadas; validar pedidos em aberto, lote mínimo e armazenagem.</p>
+<div class="section"><h2>Alertas de reposição e comprometimento da carteira de vendas</h2><span class="muted">Saldo disponível (Físico − Empenhado em pedidos planejados) ≤ ponto de pedido</span></div>
+<div class="tablewrap"><table><thead><tr><th>Matéria-prima</th><th>Saldo físico</th><th>Empenhado (Vendas/OP)</th><th>Saldo disponível</th><th>Ponto de pedido</th><th>Lead time</th><th>Situação</th><th>Compra sugerida*</th></tr></thead><tbody id="alerts"></tbody></table></div>
+<p class="muted">*Sugestão indicativa para cobertura de 15 dias + estoque de segurança + eventual déficit de pedidos planejados.</p>
 </section>
 
+<!-- 1. RECEBIMENTO & INSPEÇÃO (PORTA ÚNICA DE ENTRADA + GERAÇÃO DE ETIQUETA QR) -->
+<section id="recebimento" class="panel">
+<div class="section">
+  <h2>Recebimento de Materiais, Inspeção de Qualidade & Geração de Etiqueta QR</h2>
+  <button class="btn primary" onclick="showForm('recForm')">+ Registrar Entrada / Recebimento</button>
+</div>
+<div class="box" id="recForm" style="display:none;margin-bottom:14px">
+  <p class="muted" style="margin-top:0"><b>Porta única de entrada:</b> O saldo <i>Conforme</i> entra no estoque e gera imediatamente a etiqueta QR Code liberada. Se houver <i>Não conformidade</i>, a quantidade reprovada é segregada e bloqueada.</p>
+  <div class="formgrid">
+    <div class="field"><label>Data *</label><input id="rDate" type="date"></div>
+    <div class="field"><label>Pedido Compra / NF *</label><input id="rDoc" placeholder="Ex: NF-1050 ou PC-5001"></div>
+    <div class="field"><label>Matéria-prima *</label><select id="rMaterial"></select></div>
+    <div class="field"><label>Fornecedor</label><input id="rSupplier" placeholder="Nome do fornecedor"></div>
+    <div class="field"><label>Código do Lote *</label><input id="rLot" placeholder="Ex: CIM-A13"></div>
+    <div class="field"><label>Validade do Lote (PVPS)</label><input id="rExp" type="date"></div>
+    <div class="field"><label>Qtd. Total Recebida *</label><input id="rQty" type="number" min="0.01" step="0.01" placeholder="Ex: 20"></div>
+    <div class="field"><label>Qtd. Não Conforme (Avaria/Reprovada)</label><input id="rBadQty" type="number" min="0" step="0.01" value="0"></div>
+    <div class="field"><label>Parecer da Qualidade *</label><select id="rResult"><option value="Conforme">Conforme (Libera lote)</option><option value="Não conforme parcial">Não conforme parcial (Libera só o saldo bom)</option><option value="Não conforme">Não conforme total (Bloqueia lote)</option></select></div>
+    <div class="field" style="grid-column:span 3"><label>Ocorrência / Ação corretiva</label><input id="rAction" placeholder="Ex: Carga conferida sem avarias / Lote segregado na área de quarentena"></div>
+  </div>
+  <div class="actions"><button class="btn green" onclick="saveReceiving()">Confirmar Recebimento & Gerar Etiqueta QR</button><button class="btn" onclick="hideForm('recForm')">Cancelar</button></div>
+</div>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>Pedido/NF</th><th>Material</th><th>Fornecedor</th><th>Lote</th><th>Qtd. Boa</th><th>Não conforme</th><th>Parecer Qualidade</th><th>Ação / Etiqueta</th></tr></thead><tbody id="receivingTable"></tbody></table></div>
+</section>
+
+<!-- 2. BAIXA POR QR CODE & IMPRESSÃO DE ETIQUETAS -->
 <section id="qrcode" class="panel">
-<div class="two">
-  <div class="box">
-    <div class="section" style="margin-top:0"><h2>1. Leitura de QR Code & Baixa Rápida</h2></div>
+<div class="box" style="margin-bottom:14px">
+  <div class="section" style="margin-top:0"><h2>Leitura de QR Code para Baixa na Fábrica</h2><span class="muted">As etiquetas abaixo são geradas automaticamente no Recebimento</span></div>
+  <div class="two">
     <div class="scan-box">
       <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
         <button class="btn teal" onclick="startScanner()">📷 Abrir Câmera ao Vivo</button>
@@ -80,7 +107,6 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
       </div>
       <div id="reader"></div>
       <div id="camErrorMsg"></div>
-
       <div style="margin-top:12px;text-align:left;border-top:1px solid #e2e8f0;padding-top:10px">
         <label style="font-size:12px;font-weight:650;color:#475569;display:block;margin-bottom:4px">Simular leitura / Leitor USB (código MP|LOTE):</label>
         <div style="display:flex;gap:6px">
@@ -90,75 +116,34 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
       </div>
     </div>
 
-    <div id="qrWithdrawBox" style="margin-top:14px;display:none">
-      <div id="lotStatusBanner" class="lot-info"></div>
+    <div id="qrWithdrawBox" style="background:#f8fafc;border:1px solid #cbd5e1;border-radius:12px;padding:15px">
+      <div id="lotStatusBanner" class="lot-info"><b>Aguardando leitura:</b> Bipe um QR Code ao lado ou clique em <i>Dar Baixa</i> em uma das etiquetas abaixo.</div>
       <div class="formgrid" style="grid-template-columns:1fr 1fr">
-        <div class="field"><label>Material identificado</label><input id="qMatName" readonly style="background:#f1f5f9"></div>
-        <div class="field"><label>Lote identificado</label><input id="qLotCode" readonly style="background:#f1f5f9"></div>
+        <div class="field"><label>Material identificado</label><input id="qMatName" readonly style="background:#e2e8f0"></div>
+        <div class="field"><label>Lote identificado</label><input id="qLotCode" readonly style="background:#e2e8f0"></div>
         <div class="field"><label>Quantidade a retirar (<span id="qUnit">un</span>)</label><input id="qQty" type="number" min="0.01" step="0.01" placeholder="Ex: 5"></div>
-        <div class="field"><label>Ordem de Produção (OP)</label><input id="qDoc" placeholder="Ex: OP-301"></div>
+        <div class="field"><label>Pedido / Ordem de Produção</label><input id="qDoc" placeholder="Ex: OP-301"></div>
         <div class="field"><label>Responsável pela retirada</label><input id="qOwner" placeholder="Nome do operador"></div>
         <div class="field"><label>Tipo de saída</label><select id="qType"><option value="Consumo">Consumo (Produção)</option><option value="Perda">Perda / Avaria</option></select></div>
       </div>
       <div class="actions">
-        <button class="btn green" id="btnConfirmQrOut" onclick="saveQrWithdraw()">Confirmar Baixa no Estoque</button>
+        <button class="btn green" id="btnConfirmQrOut" onclick="saveQrWithdraw()" disabled style="opacity:.5">Confirmar Baixa no Estoque</button>
       </div>
-    </div>
-  </div>
-
-  <div class="box">
-    <div class="section" style="margin-top:0"><h2>2. Entrada de Lote & Geração de Etiqueta</h2></div>
-    <p class="muted" style="margin-top:0">Ao registrar a entrada de um lote, o sistema gera a etiqueta QR Code e soma automaticamente o saldo ao estoque.</p>
-    <div class="formgrid" style="grid-template-columns:1fr 1fr">
-      <div class="field"><label>Matéria-prima</label><select id="nlMat"></select></div>
-      <div class="field"><label>Código do Lote</label><input id="nlCode" placeholder="Ex: CIM-A13"></div>
-      <div class="field"><label>Quantidade recebida</label><input id="nlQty" type="number" min="0.01" step="0.01" placeholder="Ex: 20"></div>
-      <div class="field"><label>Validade do lote</label><input id="nlExp" type="date"></div>
-      <div class="field"><label>Nota Fiscal / Doc</label><input id="nlDoc" placeholder="Ex: NF-1050"></div>
-      <div class="field"><label>Status da Qualidade</label><select id="nlStatus"><option value="Liberado">Liberado</option><option value="Bloqueado">Bloqueado (Qualidade)</option></select></div>
-    </div>
-    <div class="actions">
-      <button class="btn primary" onclick="createLotAndLabel()">Gerar Lote + QR Code</button>
     </div>
   </div>
 </div>
 
 <div class="section">
-  <h2>3. Etiquetas QR Code Ativas (Rastreabilidade por Lote)</h2>
+  <h2>Etiquetas QR Code Ativas por Lote</h2>
   <button class="btn" onclick="window.print()">🖨️ Imprimir Etiquetas</button>
 </div>
 <div id="printArea" class="qr-grid"></div>
 </section>
 
-<section id="materiais" class="panel">
-<div class="section"><h2>Cadastro e parâmetros de materiais</h2><button class="btn primary" onclick="showForm('materialForm')">+ Novo material</button></div>
-<div class="box" id="materialForm" style="display:none"><div class="formgrid">
-<div class="field"><label>Código</label><input id="mCode" placeholder="MP007"></div><div class="field"><label>Matéria-prima</label><input id="mName"></div><div class="field"><label>Unidade</label><input id="mUnit" placeholder="t, kg, un"></div><div class="field"><label>Fornecedor principal</label><input id="mSupplier"></div>
-<div class="field"><label>Consumo médio diário</label><input id="mUse" type="number" min="0" step="0.01"></div><div class="field"><label>Lead time (dias úteis)</label><input id="mLead" type="number" min="0"></div><div class="field"><label>Estoque de segurança</label><input id="mSafety" type="number" min="0" step="0.01"></div><div class="field"><label>Saldo inicial</label><input id="mInitial" type="number" min="0" step="0.01"></div>
-</div><div class="actions"><button class="btn green" onclick="saveMaterial()">Salvar material</button><button class="btn" onclick="hideForm('materialForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança</th><th>Físico</th><th>Empenhado</th><th>Disponível</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
-</section>
-
-<section id="movimentos" class="panel">
-<div class="section"><h2>Entradas, consumo e perdas (Sincronizado com Lotes)</h2><button class="btn primary" onclick="showForm('moveForm')">+ Registrar movimentação</button></div>
-<div class="box" id="moveForm" style="display:none;margin-bottom:12px">
-<p class="muted" style="margin-top:0"><b>Trava de Rastreabilidade:</b> Entradas geram/atualizam automaticamente a etiqueta QR Code do lote. Saídas (Consumo/Perda) exigem lote liberado e saldo disponível.</p>
-<div class="formgrid">
-<div class="field"><label>Data *</label><input id="vDate" type="date"></div>
-<div class="field"><label>Material *</label><select id="vMaterial" onchange="updateMoveLotHint()"></select></div>
-<div class="field"><label>Tipo *</label><select id="vType"><option>Entrada</option><option>Consumo</option><option>Perda</option></select></div>
-<div class="field"><label>Quantidade *</label><input id="vQty" type="number" min="0.01" step="0.01"></div>
-<div class="field"><label>Lote * (Obrigatório)</label><input id="vLot" list="vLotSuggestions" placeholder="Ex: CIM-A12"><datalist id="vLotSuggestions"></datalist></div>
-<div class="field"><label>Documento / OP *</label><input id="vDoc" placeholder="Ex: OP-301 ou NF-1050"></div>
-<div class="field"><label>Responsável *</label><input id="vOwner" placeholder="Nome do operador"></div>
-<div class="field"><label>Observação</label><input id="vNote"></div>
-</div><div class="actions"><button class="btn green" onclick="saveMove()">Registrar e Sincronizar Lote</button><button class="btn" onclick="hideForm('moveForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Data</th><th>Material</th><th>Tipo</th><th>Quantidade</th><th>Documento</th><th>Lote</th><th>Responsável</th><th>Observação</th></tr></thead><tbody id="movesTable"></tbody></table></div>
-</section>
-
+<!-- 3. PEDIDOS DE VENDA / PRODUÇÃO -->
 <section id="producao" class="panel">
 <div class="section">
-  <h2>Programação de produção e empenho de insumos</h2>
+  <h2>Pedidos de Venda & Programação de Produção (Produto Acabado)</h2>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <select id="prodStatusFilter" onchange="render()" style="padding:9px 12px;border:1px solid #ccd6e2;border-radius:8px;background:white;font-weight:600;color:var(--navy)">
       <option value="Todos">Filtrar: Todos os status</option>
@@ -167,19 +152,20 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
       <option value="Concluída">Concluída</option>
       <option value="Cancelada">Cancelada</option>
     </select>
-    <button class="btn primary" onclick="showForm('prodForm')">+ Nova ordem</button>
+    <button class="btn primary" onclick="showForm('prodForm')">+ Novo Pedido / OP</button>
   </div>
 </div>
 <div class="box" id="prodForm" style="display:none;margin-bottom:12px"><div class="formgrid">
-<div class="field"><label>Data prevista</label><input id="pDate" type="date"></div><div class="field"><label>Ordem de produção</label><input id="pOrder" placeholder="OP-303"></div><div class="field"><label>Produto</label><select id="pProduct"><option>Argamassa AC-I</option><option>Argamassa AC-II</option></select></div><div class="field"><label>Quantidade (t)</label><input id="pQty" type="number" min="0.01" step="0.01"></div>
-</div><div class="actions"><button class="btn green" onclick="saveProduction()">Salvar programação e empenhar insumos</button><button class="btn" onclick="hideForm('prodForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Data</th><th>OP</th><th>Produto</th><th>Quantidade (t)</th><th>Necessidade estimada (BOM)</th><th>Situação do Estoque</th><th>Atualizar Status</th></tr></thead><tbody id="productionTable"></tbody></table></div>
-<p class="muted"><b>Fluxo inteligente:</b> Ordens <i>Planejadas</i> reservam (empenham) o saldo imediatamente e alertam o Painel se faltar insumo para a carteira. Ao mudar para <i>Em produção</i>, ocorre a baixa física pelos lotes PVPS.</p>
+<div class="field"><label>Data entrega / produção</label><input id="pDate" type="date"></div><div class="field"><label>Nº Pedido / OP</label><input id="pOrder" placeholder="OP-303"></div><div class="field"><label>Produto Acabado</label><select id="pProduct"><option>Argamassa AC-I</option><option>Argamassa AC-II</option></select></div><div class="field"><label>Quantidade (t)</label><input id="pQty" type="number" min="0.01" step="0.01"></div>
+</div><div class="actions"><button class="btn green" onclick="saveProduction()">Salvar Pedido & Empenhar Insumos</button><button class="btn" onclick="hideForm('prodForm')">Cancelar</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>Pedido / OP</th><th>Produto Acabado</th><th>Qtd. (t)</th><th>Insumos Necessários (BOM)</th><th>Situação Insumos</th><th>Alterar Etapa (Status)</th></tr></thead><tbody id="productionTable"></tbody></table></div>
+<p class="muted"><b>Como funciona:</b> Ao cadastrar como <i>Planejada</i>, o sistema reserva (empenha) os insumos e alerta o Painel caso falte material. Ao alterar a etapa para <i>Em produção</i> na tabela acima, os insumos saem fisicamente dos lotes mais antigos (PVPS).</p>
 </section>
 
+<!-- 4. PEDIDOS DE COMPRA -->
 <section id="compras" class="panel">
 <div class="section">
-  <h2>Pedidos e lead time de fornecedores</h2>
+  <h2>Pedidos de Compra a Fornecedores (Reposição de Insumos)</h2>
   <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
     <select id="buyStatusFilter" onchange="render()" style="padding:9px 12px;border:1px solid #ccd6e2;border-radius:8px;background:white;font-weight:600;color:var(--navy)">
       <option value="Todos">Filtrar: Todos os status</option>
@@ -188,32 +174,39 @@ table{width:100%;border-collapse:collapse;background:white;font-size:13px}th{bac
       <option value="Recebido">Recebido</option>
       <option value="Cancelado">Cancelado</option>
     </select>
-    <button class="btn primary" onclick="showForm('buyForm')">+ Novo pedido</button>
+    <button class="btn primary" onclick="showForm('buyForm')">+ Novo Pedido de Compra</button>
   </div>
 </div>
 <div class="box" id="buyForm" style="display:none;margin-bottom:12px"><div class="formgrid">
-<div class="field"><label>Nº pedido</label><input id="bOrder" placeholder="PC-5003"></div><div class="field"><label>Material</label><select id="bMaterial"></select></div><div class="field"><label>Fornecedor</label><input id="bSupplier"></div><div class="field"><label>Quantidade</label><input id="bQty" type="number" min="0.01" step="0.01"></div>
+<div class="field"><label>Nº Pedido Compra</label><input id="bOrder" placeholder="PC-5003"></div><div class="field"><label>Matéria-prima</label><select id="bMaterial"></select></div><div class="field"><label>Fornecedor</label><input id="bSupplier"></div><div class="field"><label>Quantidade</label><input id="bQty" type="number" min="0.01" step="0.01"></div>
 <div class="field"><label>Data do pedido</label><input id="bDate" type="date"></div><div class="field"><label>Lead time (dias corridos)</label><input id="bLead" type="number" min="0"></div><div class="field"><label>Previsão entrega</label><input id="bDue" type="date"></div><div class="field"><label>Status</label><select id="bStatus"><option>Pedido emitido</option><option>Aguardando</option><option>Recebido</option><option>Cancelado</option></select></div>
-</div><div class="actions"><button class="btn green" onclick="savePurchase()">Salvar pedido</button><button class="btn" onclick="hideForm('buyForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Pedido</th><th>Material</th><th>Fornecedor</th><th>Qtd.</th><th>Pedido em</th><th>Lead time</th><th>Previsão</th><th>Atualizar Status</th><th>Atraso</th></tr></thead><tbody id="purchasesTable"></tbody></table></div>
+</div><div class="actions"><button class="btn green" onclick="savePurchase()">Salvar Pedido de Compra</button><button class="btn" onclick="hideForm('buyForm')">Cancelar</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Pedido</th><th>Matéria-prima</th><th>Fornecedor</th><th>Qtd.</th><th>Pedido em</th><th>Lead time</th><th>Previsão</th><th>Alterar Status</th><th>Atraso</th></tr></thead><tbody id="purchasesTable"></tbody></table></div>
 </section>
 
-<section id="recebimento" class="panel">
-<div class="section"><h2>Recebimento e não conformidades</h2><button class="btn primary" onclick="showForm('recForm')">+ Registrar recebimento</button></div>
-<div class="box" id="recForm" style="display:none;margin-bottom:12px"><div class="formgrid">
-<div class="field"><label>Data</label><input id="rDate" type="date"></div><div class="field"><label>Pedido / NF</label><input id="rDoc"></div><div class="field"><label>Material</label><select id="rMaterial"></select></div><div class="field"><label>Fornecedor</label><input id="rSupplier"></div>
-<div class="field"><label>Lote</label><input id="rLot"></div><div class="field"><label>Quantidade recebida</label><input id="rQty" type="number" min="0" step="0.01"></div><div class="field"><label>Quantidade não conforme</label><input id="rBadQty" type="number" min="0" step="0.01"></div><div class="field"><label>Resultado</label><select id="rResult"><option>Conforme</option><option>Não conforme parcial</option><option>Não conforme</option></select></div>
-<div class="field" style="grid-column:span 2"><label>Ocorrência / ação</label><input id="rAction"></div>
-</div><div class="actions"><button class="btn green" onclick="saveReceiving()">Registrar</button><button class="btn" onclick="hideForm('recForm')">Cancelar</button></div></div>
-<div class="tablewrap"><table><thead><tr><th>Data</th><th>Pedido/NF</th><th>Material</th><th>Fornecedor</th><th>Lote</th><th>Recebida</th><th>Não conforme</th><th>Resultado</th><th>Ação</th></tr></thead><tbody id="receivingTable"></tbody></table></div>
+<!-- MATÉRIAS-PRIMAS -->
+<section id="materiais" class="panel">
+<div class="section"><h2>Cadastro e parâmetros de matérias-primas</h2><button class="btn primary" onclick="showForm('materialForm')">+ Novo material</button></div>
+<div class="box" id="materialForm" style="display:none;margin-bottom:12px"><div class="formgrid">
+<div class="field"><label>Código</label><input id="mCode" placeholder="MP007"></div><div class="field"><label>Matéria-prima</label><input id="mName"></div><div class="field"><label>Unidade</label><input id="mUnit" placeholder="t, kg, un"></div><div class="field"><label>Fornecedor principal</label><input id="mSupplier"></div>
+<div class="field"><label>Consumo médio diário</label><input id="mUse" type="number" min="0" step="0.01"></div><div class="field"><label>Lead time (dias úteis)</label><input id="mLead" type="number" min="0"></div><div class="field"><label>Estoque de segurança</label><input id="mSafety" type="number" min="0" step="0.01"></div><div class="field"><label>Saldo inicial</label><input id="mInitial" type="number" min="0" step="0.01"></div>
+</div><div class="actions"><button class="btn green" onclick="saveMaterial()">Salvar material</button><button class="btn" onclick="hideForm('materialForm')">Cancelar</button></div></div>
+<div class="tablewrap"><table><thead><tr><th>Código</th><th>Material</th><th>Un.</th><th>Fornecedor</th><th>Consumo/dia</th><th>Lead time</th><th>Segurança</th><th>Físico</th><th>Empenhado</th><th>Disponível</th><th>Ponto pedido</th><th>Status</th><th></th></tr></thead><tbody id="materialsTable"></tbody></table></div>
 </section>
 
+<!-- HISTÓRICO / AUDITORIA -->
+<section id="movimentos" class="panel">
+<div class="section"><h2>Histórico de Movimentações (Auditoria ISO 9001)</h2><span class="muted">Alimentado automaticamente pelo Recebimento, Baixas QR Code e Produção</span></div>
+<div class="tablewrap"><table><thead><tr><th>Data</th><th>Material</th><th>Tipo</th><th>Quantidade</th><th>Documento / OP</th><th>Lote</th><th>Responsável</th><th>Origem / Observação</th></tr></thead><tbody id="movesTable"></tbody></table></div>
+</section>
+
+<!-- INDICADORES -->
 <section id="indicadores" class="panel">
 <div class="section"><h2>Indicadores de desempenho</h2><span class="muted">Acompanhar tendência mensalmente</span></div>
 <div class="grid" id="metrics"></div>
 <div class="box" style="margin-top:14px"><h3 style="margin-top:0;color:var(--navy)">Definição dos indicadores</h3>
 <ul><li><b>Acuracidade:</b> itens conferidos sem divergência ÷ itens inventariados × 100 (registrar contagens físicas para apuração).</li><li><b>Ruptura:</b> ocorrências de falta de material que afetaram a produção por período.</li><li><b>Perdas:</b> quantidade perdida ÷ quantidade consumida/recebida, com unidade e critério consistentes.</li><li><b>Entrega no prazo:</b> pedidos entregues até a data acordada ÷ pedidos recebidos × 100.</li><li><b>Giro:</b> consumo do período ÷ estoque médio do período (usar valores/quantidades comparáveis).</li></ul>
-<p class="muted">O protótipo calcula os dados que estão registrados; indicadores como acuracidade e rupturas exigem apontamentos específicos que devem ser adicionados à rotina.</p></div>
+</div>
 </section>
 </div>
 
@@ -236,20 +229,20 @@ lots:[
 {code:"MP006",lot:"EMB-E31",qty:18000,exp:"2028-01-01",status:"Liberado"}
 ],
 moves:[
-{date:"2026-12-01",code:"MP001",type:"Entrada",qty:10,doc:"NF-1001",lot:"CIM-A12",owner:"Almoxarifado",note:"Exemplo"},
-{date:"2026-12-02",code:"MP001",type:"Consumo",qty:8,doc:"OP-220",lot:"CIM-A12",owner:"Produção",note:"Exemplo"},
-{date:"2026-12-01",code:"MP002",type:"Entrada",qty:15,doc:"NF-1002",lot:"ARE-B08",owner:"Almoxarifado",note:"Exemplo"},
-{date:"2026-12-02",code:"MP003",type:"Consumo",qty:3,doc:"OP-221",lot:"CAL-C02",owner:"Produção",note:"Exemplo"},
-{date:"2026-12-02",code:"MP004",type:"Perda",qty:25,doc:"NC-015",lot:"ADT-D10",owner:"Qualidade",note:"Perda demonstrativa"},
-{date:"2026-12-01",code:"MP006",type:"Entrada",qty:2000,doc:"NF-1003",lot:"EMB-E31",owner:"Almoxarifado",note:"Exemplo"}],
+{date:"2026-12-01",code:"MP001",type:"Entrada",qty:10,doc:"NF-1001",lot:"CIM-A12",owner:"Almoxarifado",note:"Recebimento conforme"},
+{date:"2026-12-02",code:"MP001",type:"Consumo",qty:8,doc:"OP-220",lot:"CIM-A12",owner:"Produção",note:"Baixa via QR Code"},
+{date:"2026-12-01",code:"MP002",type:"Entrada",qty:15,doc:"NF-1002",lot:"ARE-B08",owner:"Almoxarifado",note:"Recebimento conforme"},
+{date:"2026-12-02",code:"MP003",type:"Consumo",qty:3,doc:"OP-221",lot:"CAL-C02",owner:"Produção",note:"Baixa via QR Code"},
+{date:"2026-12-02",code:"MP004",type:"Perda",qty:25,doc:"NC-015",lot:"ADT-D10",owner:"Qualidade",note:"Avaria de embalagem"},
+{date:"2026-12-01",code:"MP006",type:"Entrada",qty:2000,doc:"NF-1003",lot:"EMB-E31",owner:"Almoxarifado",note:"Recebimento conforme"}],
 production:[{date:"2026-12-05",order:"OP-301",product:"Argamassa AC-I",qty:40,status:"Planejada",deducted:false},{date:"2026-12-06",order:"OP-302",product:"Argamassa AC-II",qty:25,status:"Planejada",deducted:false}],
 purchases:[{order:"PC-5001",code:"MP001",supplier:"Cimentos Minas",qty:30,date:"2026-12-01",lead:8,due:"2026-12-11",status:"Pedido emitido"},{order:"PC-5002",code:"MP004",supplier:"Química Técnica",qty:500,date:"2026-12-02",lead:12,due:"2026-12-18",status:"Aguardando"}],
-receiving:[{date:"2026-12-01",doc:"NF-1001",code:"MP001",supplier:"Cimentos Minas",lot:"CIM-A12",qty:10,bad:0,result:"Conforme",action:"Exemplo"},{date:"2026-12-02",doc:"NF-1004",code:"MP004",supplier:"Química Técnica",lot:"ADT-D11",qty:300,bad:5,result:"Não conforme parcial",action:"Segregar e comunicar fornecedor"}]
+receiving:[{date:"2026-12-01",doc:"NF-1001",code:"MP001",supplier:"Cimentos Minas",lot:"CIM-A12",qty:10,bad:0,result:"Conforme",action:"Etiqueta gerada e liberada"},{date:"2026-12-02",doc:"NF-1004",code:"MP004",supplier:"Química Técnica",lot:"ADT-D11",qty:295,bad:5,result:"Não conforme parcial",action:"5 kg segregados; lote retido para análise"}]
 };
 
 let data;
 try{
-  data=JSON.parse(localStorage.getItem("spim_supermax_data_v5"))||seed;
+  data=JSON.parse(localStorage.getItem("spim_supermax_data_v6"))||seed;
   if(!data.lots) data.lots=seed.lots;
 }catch(e){data=seed}
 
@@ -257,9 +250,8 @@ const bom={"Argamassa AC-I":{"MP001":.25,"MP002":.70,"MP003":.04,"MP004":.8,"MP0
 const $=id=>document.getElementById(id), fmt=n=>Number(n||0).toLocaleString("pt-BR",{maximumFractionDigits:2});
 const today=()=>new Date().toISOString().split("T")[0];
 
-function persist(){localStorage.setItem("spim_supermax_data_v5",JSON.stringify(data));render()}
+function persist(){localStorage.setItem("spim_supermax_data_v6",JSON.stringify(data));render()}
 
-/* --- CÁLCULOS DE SALDO FÍSICO, EMPENHADO (OPs) E DISPONÍVEL --- */
 function balance(m){
   return Number(m.initial||0)
     +data.moves.filter(x=>x.code===m.code&&x.type==="Entrada").reduce((a,x)=>a+Number(x.qty),0)
@@ -274,89 +266,59 @@ function committed(m){
       return sum + (rate * Number(p.qty));
     },0);
 }
-function available(m){
-  return Number((balance(m) - committed(m)).toFixed(4));
-}
+function available(m){return Number((balance(m) - committed(m)).toFixed(4))}
 function reorder(m){return Number(m.use)*Number(m.lead)+Number(m.safety)}
-function suggested(m){
-  const avail=available(m), pp=reorder(m);
-  return avail<=pp ? Math.max(0, Number(m.use)*15 + Number(m.safety) - avail) : 0;
-}
+function suggested(m){const av=available(m), pp=reorder(m); return av<=pp ? Math.max(0, Number(m.use)*15 + Number(m.safety) - av) : 0;}
 
 function matObj(code){return data.materials.find(m=>m.code===code)}
 function matName(code){return matObj(code)?.name||code}
 function badge(text,kind){return `<span class="badge ${kind}">${text}</span>`}
-function showForm(id){$(id).style.display="block"; if(id==="moveForm") updateMoveLotHint();}
+function showForm(id){$(id).style.display="block"}
 function hideForm(id){$(id).style.display="none"}
 function fillSelect(id){if($(id)) $(id).innerHTML=data.materials.map(m=>`<option value="${m.code}">${m.code} · ${m.name}</option>`).join("")}
 
 let html5QrCode=null, activeLot=null;
 
-function showCamError(msg){
-  const box=$("camErrorMsg");
-  box.style.display="block";
-  box.innerHTML=msg;
-}
+function showCamError(msg){const box=$("camErrorMsg");box.style.display="block";box.innerHTML=msg;}
 
 async function startScanner(){
   $("camErrorMsg").style.display="none";
-  if(typeof Html5Qrcode==="undefined"){
-    showCamError("<b>Sem conexão com a biblioteca de câmera.</b> Use o botão <b>📁 Ler Foto do QR Code</b> ou o seletor abaixo.");
-    return;
-  }
+  if(typeof Html5Qrcode==="undefined"){showCamError("<b>Sem conexão com a biblioteca de câmera.</b> Use o botão <b>📁 Ler Foto do QR Code</b>.");return;}
   try{
     const cameras=await Html5Qrcode.getCameras();
-    if(!cameras || cameras.length===0){
-      showCamError("Nenhuma câmera encontrada neste aparelho. Use o botão <b>📁 Ler Foto do QR Code</b> ou o seletor abaixo.");
-      return;
-    }
+    if(!cameras || cameras.length===0){showCamError("Nenhuma câmera encontrada neste aparelho.");return;}
     $("stopScanBtn").style.display="inline-block";
     html5QrCode=new Html5Qrcode("reader");
     const camId=cameras.length>1 ? cameras[cameras.length-1].id : cameras[0].id;
-    await html5QrCode.start(camId,{fps:10,qrbox:{width:220,height:220}},
-      (decodedText)=>{stopScanner();processQRCode(decodedText);},
-      ()=>{}
-    );
+    await html5QrCode.start(camId,{fps:10,qrbox:{width:220,height:220}},(decodedText)=>{stopScanner();processQRCode(decodedText);},()=>{});
   }catch(err){
     $("stopScanBtn").style.display="none";
-    showCamError("<b>Não foi possível iniciar a câmera ao vivo.</b> Verifique as permissões do navegador ou use o botão <b>📁 Ler Foto do QR Code</b> acima.");
+    showCamError("<b>Não foi possível iniciar a câmera ao vivo.</b> Use o botão <b>📁 Ler Foto do QR Code</b> ou o seletor abaixo.");
   }
 }
 
 function scanFromFile(input){
   if(!input.files || !input.files[0]) return;
   $("camErrorMsg").style.display="none";
-  const file=input.files[0];
   const scanner=new Html5Qrcode("reader");
-  scanner.scanFile(file,true)
-    .then(decodedText=>{
-      scanner.clear();
-      processQRCode(decodedText);
-    })
-    .catch(err=>{
-      scanner.clear();
-      showCamError("Não foi possível identificar um QR Code nítido nessa imagem. Tente aproximar mais o código na foto.");
-    });
+  scanner.scanFile(input.files[0],true)
+    .then(decodedText=>{scanner.clear();processQRCode(decodedText);})
+    .catch(()=>{scanner.clear();showCamError("Não foi possível identificar um QR Code nítido nessa imagem.");});
   input.value="";
 }
 
-function stopScanner(){
-  if(html5QrCode){
-    html5QrCode.stop().then(()=>{html5QrCode.clear();$("stopScanBtn").style.display="none"}).catch(()=>{});
-  }
-}
+function stopScanner(){if(html5QrCode){html5QrCode.stop().then(()=>{html5QrCode.clear();$("stopScanBtn").style.display="none"}).catch(()=>{});}}
 
 function processQRCode(payload){
   if(!payload) return;
   const parts=payload.trim().split("|");
-  if(parts.length<2){alert("QR Code inválido. Formato esperado: CÓDIGO|LOTE (Ex: MP001|CIM-A12)");return}
+  if(parts.length<2){alert("QR Code inválido. Formato esperado: CÓDIGO|LOTE");return}
   const [mCode, lCode]=parts;
   const mat=matObj(mCode);
   const lot=data.lots.find(l=>l.code===mCode && l.lot.toUpperCase()===lCode.toUpperCase());
-  if(!mat || !lot){alert("Material ou Lote não encontrado no sistema: "+payload);return}
+  if(!mat || !lot){alert("Material ou Lote não encontrado: "+payload);return}
 
   activeLot=lot;
-  $("qrWithdrawBox").style.display="block";
   $("qMatName").value=`${mat.code} · ${mat.name}`;
   $("qLotCode").value=lot.lot;
   $("qUnit").textContent=mat.unit;
@@ -380,51 +342,16 @@ function processQRCode(payload){
 function saveQrWithdraw(){
   if(!activeLot) return;
   if(activeLot.status==="Bloqueado"){alert("Este lote está bloqueado pela Qualidade.");return}
-  const qty=+$("qQty").value;
-  const doc=$("qDoc").value.trim();
-  const owner=$("qOwner").value.trim();
-  const type=$("qType").value;
-
+  const qty=+$("qQty").value, doc=$("qDoc").value.trim(), owner=$("qOwner").value.trim(), type=$("qType").value;
   if(qty<=0){alert("Informe uma quantidade válida.");return}
   if(qty>activeLot.qty){alert(`Quantidade superior ao saldo disponível no lote (${fmt(activeLot.qty)}).`);return}
-  if(!doc || !owner){alert("Informe a Ordem de Produção (OP) e o Responsável.");return}
+  if(!doc || !owner){alert("Informe o Pedido/OP e o Responsável.");return}
 
   activeLot.qty=Number((activeLot.qty-qty).toFixed(4));
-  data.moves.push({
-    date:today(),code:activeLot.code,type:type,qty:qty,
-    doc:doc,lot:activeLot.lot,owner:owner,note:"Baixa via leitura QR Code"
-  });
+  data.moves.push({date:today(),code:activeLot.code,type:type,qty:qty,doc:doc,lot:activeLot.lot,owner:owner,note:"Baixa via leitura QR Code"});
   persist();
   alert(`Baixa de ${fmt(qty)} registrada com sucesso no lote ${activeLot.lot}!`);
   processQRCode(`${activeLot.code}|${activeLot.lot}`);
-}
-
-function createLotAndLabel(){
-  const code=$("nlMat").value;
-  const lot=$("nlCode").value.trim().toUpperCase();
-  const qty=+$("nlQty").value;
-  const exp=$("nlExp").value;
-  const doc=$("nlDoc").value.trim()||"ENTRADA-QR";
-  const status=$("nlStatus").value;
-
-  if(!code || !lot || qty<=0){alert("Preencha material, código do lote e quantidade válida.");return}
-
-  const existing=data.lots.find(l=>l.code===code && l.lot===lot);
-  if(existing){
-    existing.qty=Number((existing.qty+qty).toFixed(4));
-    existing.status=status;
-  }else{
-    data.lots.unshift({code,lot,qty,exp,status});
-  }
-
-  data.moves.push({
-    date:today(),code:code,type:"Entrada",qty:qty,
-    doc:doc,lot:lot,owner:"Almoxarifado",note:`Entrada com etiqueta QR (${status})`
-  });
-
-  $("nlCode").value="";$("nlQty").value="";$("nlDoc").value="";
-  persist();
-  alert(`Lote ${lot} registrado e etiqueta QR Code gerada!`);
 }
 
 function toggleLotStatus(code,lotCode){
@@ -435,19 +362,15 @@ function toggleLotStatus(code,lotCode){
   if(activeLot && activeLot.code===code && activeLot.lot===lotCode) processQRCode(`${code}|${lotCode}`);
 }
 
-/* --- BAIXA NA ENTRADA EM PRODUÇÃO (CONVERTE EMPENHO EM BAIXA FÍSICA PVPS) --- */
+/* --- BAIXA FÍSICA PVPS AO ENTRAR EM PRODUÇÃO --- */
 function deductBomForOrder(p){
   const recipe=bom[p.product]||{};
   let missing=[];
   Object.entries(recipe).forEach(([code,rate])=>{
     const needed=Number((rate*p.qty).toFixed(4));
-    const availLots=data.lots
-      .filter(l=>l.code===code && l.status==="Liberado" && l.qty>0)
-      .sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
+    const availLots=data.lots.filter(l=>l.code===code && l.status==="Liberado" && l.qty>0).sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
     const totalAvail=availLots.reduce((a,l)=>a+l.qty,0);
-    if(totalAvail<needed){
-      missing.push(`${matName(code)} (necessário: ${fmt(needed)}, disponível em lotes liberados: ${fmt(totalAvail)})`);
-    }
+    if(totalAvail<needed) missing.push(`${matName(code)} (precisa: ${fmt(needed)}, disponível: ${fmt(totalAvail)})`);
   });
 
   if(missing.length>0){
@@ -457,18 +380,13 @@ function deductBomForOrder(p){
 
   Object.entries(recipe).forEach(([code,rate])=>{
     let remaining=Number((rate*p.qty).toFixed(4));
-    const availLots=data.lots
-      .filter(l=>l.code===code && l.status==="Liberado" && l.qty>0)
-      .sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
+    const availLots=data.lots.filter(l=>l.code===code && l.status==="Liberado" && l.qty>0).sort((a,b)=>(a.exp||"9999").localeCompare(b.exp||"9999"));
     for(let l of availLots){
       if(remaining<=0) break;
       const take=Math.min(l.qty, remaining);
       l.qty=Number((l.qty-take).toFixed(4));
       remaining=Number((remaining-take).toFixed(4));
-      data.moves.push({
-        date:today(),code:code,type:"Consumo",qty:take,
-        doc:p.order,lot:l.lot,owner:"Linha de Produção",note:`Entrada em produção (${p.product} - PVPS)`
-      });
+      data.moves.push({date:today(),code:code,type:"Consumo",qty:take,doc:p.order,lot:l.lot,owner:"Linha de Produção",note:`Entrada em produção (${p.product} - PVPS)`});
     }
   });
   p.deducted=true;
@@ -480,31 +398,21 @@ function updateProductionStatus(idx, newStatus){
   if(!p) return;
 
   if(newStatus==="Em produção" && !p.deducted){
-    if(confirm(`Ao colocar a ${p.order} (${p.product} - ${fmt(p.qty)} t) EM PRODUÇÃO, o empenho vira baixa física definitiva.\nDeseja baixar automaticamente a receita (BOM) dos lotes liberados mais antigos (PVPS) agora?`)){
-      if(!deductBomForOrder(p)){
-        persist();
-        return;
-      }
-      alert(`Insumos da ${p.order} baixados fisicamente do estoque para a linha de produção!`);
+    if(confirm(`Ao colocar ${p.order} (${p.product} - ${fmt(p.qty)} t) EM PRODUÇÃO, os insumos saem fisicamente do estoque.\nConfirmar baixa automática pelos lotes PVPS agora?`)){
+      if(!deductBomForOrder(p)){persist();return;}
+      alert(`Insumos da ${p.order} baixados fisicamente para a linha de produção!`);
     }
   }else if(newStatus==="Concluída" && !p.deducted){
-    if(confirm(`A ${p.order} ainda não teve baixa física dos insumos.\nDeseja baixar a receita (BOM) dos lotes PVPS agora ao concluir?`)){
-      if(!deductBomForOrder(p)){
-        persist();
-        return;
-      }
-      alert(`Ordem ${p.order} concluída e insumos baixados!`);
+    if(confirm(`${p.order} ainda não teve baixa física dos insumos.\nDeseja baixar a receita (BOM) dos lotes PVPS agora ao concluir?`)){
+      if(!deductBomForOrder(p)){persist();return;}
+      alert(`Pedido ${p.order} concluído e insumos baixados!`);
     }
   }else if(newStatus==="Cancelada" && p.deducted){
-    if(confirm(`A ${p.order} já havia baixado insumos fisicamente.\nDeseja ESTORNAR (devolver) esses materiais aos lotes de origem?`)){
-      const opMoves=data.moves.filter(m=>m.doc===p.order && m.type==="Consumo");
-      opMoves.forEach(m=>{
+    if(confirm(`${p.order} já havia baixado insumos fisicamente.\nDeseja ESTORNAR (devolver) esses materiais aos lotes de origem?`)){
+      data.moves.filter(m=>m.doc===p.order && m.type==="Consumo").forEach(m=>{
         const lotObj=data.lots.find(l=>l.code===m.code && l.lot===m.lot);
         if(lotObj) lotObj.qty=Number((lotObj.qty+Number(m.qty)).toFixed(4));
-        data.moves.push({
-          date:today(),code:m.code,type:"Entrada",qty:m.qty,
-          doc:p.order,lot:m.lot,owner:"Estorno Produção",note:`Estorno por cancelamento da ${p.order}`
-        });
+        data.moves.push({date:today(),code:m.code,type:"Entrada",qty:m.qty,doc:p.order,lot:m.lot,owner:"Estorno Produção",note:`Estorno cancelamento ${p.order}`});
       });
       p.deducted=false;
       alert(`Insumos da ${p.order} estornados para o estoque!`);
@@ -515,29 +423,21 @@ function updateProductionStatus(idx, newStatus){
   persist();
 }
 
-/* --- ATUALIZAÇÃO STATUS COMPRAS --- */
 function updatePurchaseStatus(idx, newStatus){
   const p=data.purchases[idx];
   if(!p) return;
   p.status=newStatus;
-  if(newStatus==="Recebido" && confirm(`O pedido ${p.order} (${fmt(p.qty)} de ${matName(p.code)}) foi marcado como Recebido.\nDeseja lançar automaticamente essa entrada no estoque e gerar o lote QR Code?`)){
+  if(newStatus==="Recebido" && confirm(`O pedido de compra ${p.order} (${fmt(p.qty)} de ${matName(p.code)}) chegou!\nDeseja registrar a entrada conforme no Recebimento e gerar a etiqueta QR Code do lote agora?`)){
     const lotCode=prompt("Informe o código do lote recebido (ex: LOT-2026):", "LOT-"+Math.floor(100+Math.random()*900));
     if(lotCode && lotCode.trim()){
       const cleanLot=lotCode.trim().toUpperCase();
       const existing=data.lots.find(l=>l.code===p.code && l.lot===cleanLot);
       if(existing){existing.qty+=Number(p.qty)}else{data.lots.unshift({code:p.code,lot:cleanLot,qty:Number(p.qty),exp:"",status:"Liberado"})}
-      data.moves.push({date:today(),code:p.code,type:"Entrada",qty:Number(p.qty),doc:p.order,lot:cleanLot,owner:"Compras/Almoxarifado",note:"Entrada automática via Pedido"});
-      data.receiving.unshift({date:today(),doc:p.order,code:p.code,supplier:p.supplier,lot:cleanLot,qty:Number(p.qty),bad:0,result:"Conforme",action:"Recebido via pedido de compra"});
+      data.moves.push({date:today(),code:p.code,type:"Entrada",qty:Number(p.qty),doc:p.order,lot:cleanLot,owner:"Recebimento/Compras",note:"Entrada via Pedido de Compra"});
+      data.receiving.unshift({date:today(),doc:p.order,code:p.code,supplier:p.supplier,lot:cleanLot,qty:Number(p.qty),bad:0,result:"Conforme",action:"Recebido via Pedido de Compra; etiqueta gerada"});
     }
   }
   persist();
-}
-
-function updateMoveLotHint(){
-  const code=$("vMaterial")?.value;
-  const list=$("vLotSuggestions");
-  if(!list || !code) return;
-  list.innerHTML=data.lots.filter(l=>l.code===code).map(l=>`<option value="${l.lot}">Saldo: ${fmt(l.qty)} (${l.status})</option>`).join("");
 }
 
 function renderQrLabels(){
@@ -546,21 +446,16 @@ function renderQrLabels(){
     sim.innerHTML=`<option value="">-- Selecione um lote para simular bipagem --</option>`+
       data.lots.map(l=>`<option value="${l.code}|${l.lot}">${l.code} · Lote ${l.lot} (${fmt(l.qty)} ${matObj(l.code)?.unit||""}) [${l.status}]</option>`).join("");
   }
-
   const area=$("printArea");
   if(!area) return;
   area.innerHTML=data.lots.map((l,idx)=>{
     const mat=matObj(l.code)||{name:l.code,unit:""};
     const isBlocked=l.status==="Bloqueado";
     return `<div class="label-card" style="${isBlocked?'border-color:#ef4444;background:#fef2f2':''}">
-      <div>
-        <h4>${mat.name}</h4>
-        <div class="lot-tag" style="${isBlocked?'background:#b91c1c':''}">${l.code} · LOTE ${l.lot}</div>
-      </div>
+      <div><h4>${mat.name}</h4><div class="lot-tag" style="${isBlocked?'background:#b91c1c':''}">${l.code} · LOTE ${l.lot}</div></div>
       <div id="qr_canvas_${idx}" class="qr-box"></div>
       <div style="font-size:12px;color:#334155">
-        <b>Saldo Lote:</b> ${fmt(l.qty)} ${mat.unit}<br>
-        ${l.exp?`<b>Validade:</b> ${l.exp}<br>`:""}
+        <b>Saldo Lote:</b> ${fmt(l.qty)} ${mat.unit}<br>${l.exp?`<b>Validade:</b> ${l.exp}<br>`:""}
         <span class="badge ${isBlocked?'bad':'ok'}" style="margin-top:4px">${l.status.toUpperCase()}</span>
       </div>
       <div class="no-print" style="margin-top:10px;display:flex;gap:5px">
@@ -573,10 +468,7 @@ function renderQrLabels(){
   if(typeof QRCode!=="undefined"){
     data.lots.forEach((l,idx)=>{
       const el=$("qr_canvas_"+idx);
-      if(el){
-        el.innerHTML="";
-        new QRCode(el,{text:`${l.code}|${l.lot}`,width:110,height:110,colorDark:"#17365d",colorLight:"#ffffff"});
-      }
+      if(el){el.innerHTML="";new QRCode(el,{text:`${l.code}|${l.lot}`,width:110,height:110,colorDark:"#17365d",colorLight:"#ffffff"});}
     });
   }
 }
@@ -586,22 +478,12 @@ function render(){
   const losses=data.moves.filter(m=>m.type==="Perda").reduce((a,x)=>a+Number(x.qty),0);
   const open=data.purchases.filter(p=>["Pedido emitido","Aguardando"].includes(p.status)).length;
   const ncs=data.receiving.filter(r=>r.result!=="Conforme").length;
-  $("kpis").innerHTML=[
-    ["Matérias-primas",data.materials.length],["Abaixo do ponto de pedido",critical],["Perdas registradas",fmt(losses)],["Pedidos em aberto",open]
-  ].map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
+  $("kpis").innerHTML=[["Matérias-primas",data.materials.length],["Abaixo do ponto de pedido",critical],["Perdas registradas",fmt(losses)],["Pedidos compra em aberto",open]]
+    .map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
 
   $("alerts").innerHTML=data.materials.map(m=>{
     let b=balance(m), c=committed(m), av=available(m), p=reorder(m), crit=av<=p;
-    return `<tr>
-      <td><b>${m.name}</b><div class="muted">${m.code}</div></td>
-      <td>${fmt(b)} ${m.unit}</td>
-      <td>${c>0?`<span style="color:#925700;font-weight:650">− ${fmt(c)} ${m.unit}</span>`:`0 ${m.unit}`}</td>
-      <td><b style="color:${av<0?'#b42318':'#17365d'}">${fmt(av)} ${m.unit}</b></td>
-      <td>${fmt(p)} ${m.unit}</td>
-      <td>${m.lead} dias</td>
-      <td>${badge(av<0?"DÉFICIT OP":(crit?"REPOR":"OK"),crit?"bad":"ok")}</td>
-      <td><b>${fmt(suggested(m))} ${m.unit}</b></td>
-    </tr>`;
+    return `<tr><td><b>${m.name}</b><div class="muted">${m.code}</div></td><td>${fmt(b)} ${m.unit}</td><td>${c>0?`<span style="color:#925700;font-weight:650">− ${fmt(c)} ${m.unit}</span>`:`0 ${m.unit}`}</td><td><b style="color:${av<0?'#b42318':'#17365d'}">${fmt(av)} ${m.unit}</b></td><td>${fmt(p)} ${m.unit}</td><td>${m.lead} dias</td><td>${badge(av<0?"DÉFICIT OP":(crit?"REPOR":"OK"),crit?"bad":"ok")}</td><td><b>${fmt(suggested(m))} ${m.unit}</b></td></tr>`;
   }).join("");
 
   $("materialsTable").innerHTML=data.materials.map(m=>{
@@ -636,8 +518,71 @@ function render(){
       return `<tr><td><b>${p.order}</b></td><td>${matName(p.code)}</td><td>${p.supplier}</td><td>${fmt(p.qty)}</td><td>${p.date}</td><td>${p.lead}</td><td>${p.due}</td><td><select class="status-select ${cls}" onchange="updatePurchaseStatus(${p.idx},this.value)">${opts}</select></td><td>${delay>0?badge(delay+" d","bad"):delay}</td></tr>`;
     }).join("");
 
-  $("receivingTable").innerHTML=data.receiving.map(r=>`<tr><td>${r.date}</td><td>${r.doc}</td><td>${matName(r.code)}</td><td>${r.supplier}</td><td>${r.lot}</td><td>${fmt(r.qty)}</td><td>${fmt(r.bad)}</td><td>${badge(r.result,r.result==="Conforme"?"ok":"bad")}</td><td>${r.action}</td></tr>`).join("");
-  $("metrics").innerHTML=[
-    ["Não conformidades",ncs],["Pedidos em aberto",open],["Materiais críticos",critical],["Perdas registradas",fmt(losses)]
-  ].map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
-  ["vMaterial","bMaterial","rMaterial","nlMat"].forEach(
+  $("receivingTable").innerHTML=data.receiving.map(r=>`<tr><td>${r.date}</td><td>${r.doc}</td><td>${matName(r.code)}</td><td>${r.supplier}</td><td><b>${r.lot}</b></td><td>${fmt(r.qty)}</td><td>${fmt(r.bad)}</td><td>${badge(r.result,r.result==="Conforme"?"ok":(r.result==="Não conforme parcial"?"warn":"bad"))}</td><td>${r.action}</td></tr>`).join("");
+  $("metrics").innerHTML=[["Não conformidades",ncs],["Pedidos compra em aberto",open],["Materiais críticos",critical],["Perdas registradas",fmt(losses)]].map(([l,v])=>`<div class="card"><small>${l}</small><div class="value">${v}</div></div>`).join("");
+  ["bMaterial","rMaterial"].forEach(fillSelect);
+  renderQrLabels();
+}
+
+function saveMaterial(){let m={code:$("mCode").value.trim(),name:$("mName").value.trim(),unit:$("mUnit").value.trim(),supplier:$("mSupplier").value.trim(),use:+$("mUse").value,lead:+$("mLead").value,safety:+$("mSafety").value,initial:+$("mInitial").value};if(!m.code||!m.name||data.materials.some(x=>x.code===m.code)){alert("Informe código e nome únicos.");return}data.materials.push(m);persist();hideForm("materialForm")}
+
+function saveProduction(){
+  const date=$("pDate").value, order=$("pOrder").value.trim(), product=$("pProduct").value, qty=+$("pQty").value;
+  if(!date||!order||qty<=0){alert("Preencha data, pedido/OP e quantidade.");return}
+  data.production.push({date,order,product,qty,status:"Planejada",deducted:false});
+  persist();hideForm("prodForm");
+  const recipe=bom[product]||{};
+  const alerts=Object.entries(recipe).map(([code])=>matObj(code)).filter(m=>m && available(m)<=reorder(m)).map(m=>`${m.name} (Disponível: ${fmt(available(m))} ${m.unit} | Ponto Pedido: ${fmt(reorder(m))} ${m.unit})`);
+  if(alerts.length>0) alert(`Pedido ${order} salvo e insumos empenhados!\n\n⚠️ ATENÇÃO — Insumos abaixo do Ponto de Pedido:\n- ${alerts.join("\n- ")}`);
+}
+
+function savePurchase(){let p={order:$("bOrder").value,code:$("bMaterial").value,supplier:$("bSupplier").value,qty:+$("bQty").value,date:$("bDate").value,lead:+$("bLead").value,due:$("bDue").value,status:$("bStatus").value};if(!p.order||!p.date||!p.due||p.qty<=0){alert("Preencha pedido, datas e quantidade.");return}data.purchases.push(p);persist();hideForm("buyForm")}
+
+/* --- PORTA ÚNICA DE ENTRADA + GERAÇÃO AUTOMÁTICA DE ETIQUETA QR --- */
+function saveReceiving(){
+  const date=$("rDate").value, doc=$("rDoc").value.trim(), code=$("rMaterial").value, supplier=$("rSupplier").value.trim();
+  const lot=$("rLot").value.trim().toUpperCase(), exp=$("rExp").value;
+  const totalQty=+$("rQty").value, badQty=+$("rBadQty").value, result=$("rResult").value, action=$("rAction").value.trim();
+
+  if(!date || !doc || !lot || totalQty<=0){alert("Preencha Data, Pedido/NF, Lote e Quantidade Recebida.");return}
+  if(badQty>totalQty){alert("A quantidade não conforme não pode ser maior que a total recebida.");return}
+
+  const goodQty=Number((totalQty-badQty).toFixed(4));
+  const lotStatus=(result==="Não conforme") ? "Bloqueado" : "Liberado";
+  const qtyForLot=(result==="Não conforme") ? totalQty : goodQty;
+
+  data.receiving.unshift({date,doc,code,supplier,lot,qty:goodQty,bad:badQty,result,action:action||"Etiqueta QR gerada automaticamente"});
+
+  if(qtyForLot>0){
+    const existing=data.lots.find(l=>l.code===code && l.lot===lot);
+    if(existing){
+      existing.qty=Number((existing.qty+qtyForLot).toFixed(4));
+      existing.status=lotStatus;
+      if(exp) existing.exp=exp;
+    }else{
+      data.lots.unshift({code,lot,qty:qtyForLot,exp,status:lotStatus});
+    }
+  }
+
+  if(goodQty>0 && result!=="Não conforme"){
+    data.moves.push({date,code,type:"Entrada",qty:goodQty,doc,lot,owner:"Recebimento",note:`Entrada (${result})`});
+  }
+  if(badQty>0){
+    data.moves.push({date,code,type:"Perda",qty:badQty,doc,lot,owner:"Qualidade (Recebimento)",note:`Não conformidade no recebimento: ${action||result}`});
+  }
+
+  persist();hideForm("recForm");
+  alert(`Recebimento registrado! Etiqueta QR Code do lote ${lot} (${lotStatus.toUpperCase()}) gerada na aba 2.`);
+}
+
+function deleteMaterial(code){if(!confirm("Excluir cadastro?"))return;data.materials=data.materials.filter(m=>m.code!==code);persist()}
+
+document.querySelectorAll("nav button").forEach(b=>b.addEventListener("click",()=>{
+  stopScanner();
+  document.querySelectorAll("nav button").forEach(x=>x.classList.remove("active"));
+  document.querySelectorAll(".panel").forEach(x=>x.classList.remove("active"));
+  b.classList.add("active");
+  $(b.dataset.tab).classList.add("active");
+}));
+render();
+</script></body></html>
